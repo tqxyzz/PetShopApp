@@ -60,14 +60,13 @@ import com.example.petshop.ui.theme.SuccessText
 @Composable
 fun ProductDetailScreen(
     product: Product? = null,
-    isFavorite: Boolean = false,
-    onFavoriteToggle: (() -> Unit)? = null,
     onBack: () -> Unit = {},
     onNavigateToCart: () -> Unit = {},
     onAddToCart: (Product) -> Unit = {},
     onBuyNow: () -> Unit = {}
 ) {
     var selectedWeightIndex by remember { mutableStateOf(1) } // 1: Túi 2kg
+    var isFavorite by remember { mutableStateOf(false) }
 
     val titleText = product?.title?.ifEmpty { null } ?: "Thức ăn hạt Royal Canin Kitten cho mèo con từ 4 đến 12 tháng tuổi – Túi 2kg Dinh dưỡng toàn diện"
     val brandText = product?.brand?.ifEmpty { null } ?: "Royal Canin (Pháp)"
@@ -238,7 +237,7 @@ fun ProductDetailScreen(
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(SecondarySurface)
-                            .clickable { onFavoriteToggle?.invoke() },
+                            .clickable { isFavorite = !isFavorite },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

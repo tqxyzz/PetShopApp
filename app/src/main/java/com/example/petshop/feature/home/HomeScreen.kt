@@ -46,7 +46,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -93,13 +92,9 @@ fun HomeScreen(
     onNavigateToBrand: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAssistant: () -> Unit = {},
-    onNavigateToOrder: () -> Unit = {},
-    onNavigateToWishlist: () -> Unit = {},
     onNavigateToSearchHistory: () -> Unit = {},
     onNavigateToCameraScan: () -> Unit = {},
     onNavigateToCategoryProductList: (String) -> Unit = {},
-    danhSachMaYeuThich: Set<String> = emptySet(),
-    onFavoriteToggle: (Product) -> Unit = {},
     viewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 ) {
     var selectedTab by remember { mutableStateOf<HomeTab>(HomeTab.Home) }
@@ -135,23 +130,21 @@ fun HomeScreen(
                 .verticalScroll(scrollState)
         ) {
             // 1. Top Header Bar
-            HomeTopHeaderBar(
-                onNavigateToCart = onNavigateToCart,
-                onNavigateToWishlist = onNavigateToWishlist,
-                onNavigateToOrder = onNavigateToOrder
-            )
+            HomeTopHeaderBar(onNavigateToCart = onNavigateToCart)
 
             Spacer(modifier = Modifier.height(12.dp))
+
             // 2. Search Bar & Hot Tags
             HomeSearchBarSection(
                 onSearchClick = onNavigateToSearchHistory,
                 onCameraClick = onNavigateToCameraScan
             )
+
             Spacer(modifier = Modifier.height(12.dp))
+
 //            // Admin Import Button Banner
 //            val context = LocalContext.current
 //            var importStatus by remember { mutableStateOf<String?>(null) }
-//            var isImportSuccess by remember { mutableStateOf(true) }
 //
 //            Box(
 //                modifier = Modifier
@@ -161,18 +154,15 @@ fun HomeScreen(
 //                    .background(SecondarySurface)
 //                    .border(1.dp, PrimaryCTA, RoundedCornerShape(16.dp))
 //                    .clickable {
-//                        importStatus = "Đang import 16 bảng lên Firestore..."
-//                        importProductsFromAssets(context) { success, msg ->
-//                            isImportSuccess = success
-//                            importStatus = msg
-//                        }
+//                        importProductsFromAssets(context)
+//                        importStatus = "Đã import dữ liệu thành công! Hãy reload lại trang."
 //                    }
 //                    .padding(12.dp),
 //                contentAlignment = Alignment.Center
 //            ) {
 //                Column(horizontalAlignment = Alignment.CenterHorizontally) {
 //                    Text(
-//                        text = "🚀 Bấm vào đây để Import toàn bộ CSDL (16 bảng ERD)",
+//                        text = "🚀 Bấm vào đây để Import sản phẩm vào Firestore",
 //                        fontSize = 13.sp,
 //                        fontWeight = FontWeight.Bold,
 //                        color = PrimaryCTA
@@ -182,7 +172,7 @@ fun HomeScreen(
 //                        Text(
 //                            text = importStatus!!,
 //                            fontSize = 12.sp,
-//                            color = if (isImportSuccess) SuccessText else DangerText
+//                            color = SuccessText
 //                        )
 //                    }
 //                }
@@ -295,8 +285,6 @@ fun HomeScreen(
                                 product = product,
                                 onProductClick = onNavigateToProductDetail,
                                 onAddToCart = {},
-                                isFavorite = danhSachMaYeuThich.contains(product.id),
-                                onFavoriteToggle = onFavoriteToggle,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -359,9 +347,7 @@ fun HomeScreen(
 
 @Composable
 fun HomeTopHeaderBar(
-    onNavigateToCart: () -> Unit = {},
-    onNavigateToWishlist: () -> Unit = {},
-    onNavigateToOrder: () -> Unit = {}
+    onNavigateToCart: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -406,49 +392,32 @@ fun HomeTopHeaderBar(
             }
         }
 
-        // Action Buttons Top-Right: Heart (Wishlist), Ticket (Orders), Cart, Profile
+        // Action Buttons Top-Right: Bell, Cart (Badge), Profile
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Wishlist Heart Icon
+            // Notification Bell
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(SecondarySurface)
-                    .clickable { onNavigateToWishlist() },
+                    .clickable { },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_heart),
-                    contentDescription = "Wishlist",
-                    tint = AdminMaroon,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-
-            // Order List Icon
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(SecondarySurface)
-                    .clickable { onNavigateToOrder() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_ticket),
-                    contentDescription = "Orders",
+                    painter = painterResource(id = R.drawable.ic_bell),
+                    contentDescription = null,
                     tint = PrimaryText,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
             // Cart with Badge
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(SecondarySurface)
                     .clickable { onNavigateToCart() },
@@ -456,9 +425,9 @@ fun HomeTopHeaderBar(
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_shopping_bag),
-                    contentDescription = "Cart",
+                    contentDescription = null,
                     tint = PrimaryText,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
 
                 // Red Badge Count
@@ -466,14 +435,14 @@ fun HomeTopHeaderBar(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 2.dp, y = (-2).dp)
-                        .size(16.dp)
+                        .size(18.dp)
                         .clip(CircleShape)
                         .background(PrimaryCTA),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "3",
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -483,7 +452,7 @@ fun HomeTopHeaderBar(
             // User Profile
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(AdminMaroon),
                 contentAlignment = Alignment.Center
@@ -899,7 +868,7 @@ fun FlashSaleCard(
 ) {
     Box(
         modifier = Modifier
-            .width(160.dp)
+            .width(150.dp)
             .shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
             .clip(RoundedCornerShape(16.dp))
             .background(CardSurface)
@@ -911,7 +880,7 @@ fun FlashSaleCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(115.dp)
+                    .height(110.dp)
                     .background(Color(0xFFFFF7F2)),
                 contentAlignment = Alignment.Center
             ) {
@@ -933,11 +902,11 @@ fun FlashSaleCard(
                             .align(Alignment.TopStart)
                             .clip(RoundedCornerShape(bottomEnd = 12.dp, topStart = 16.dp))
                             .background(DangerText)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
                             text = product.discountPercent,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -951,8 +920,7 @@ fun FlashSaleCard(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 1
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -977,25 +945,25 @@ fun FlashSaleCard(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Progress Bar Button / Sold Tag
+                // Progress Bar: ĐÃ BÁN xx%
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(20.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(Color(0xFFFFE8E2)),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.85f)
-                            .height(20.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .height(16.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(PrimaryCTA)
                     )
                     Text(
                         text = "ĐÃ BÁN ${product.soldCount}",
-                        fontSize = 10.sp,
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         modifier = Modifier.align(Alignment.Center)
