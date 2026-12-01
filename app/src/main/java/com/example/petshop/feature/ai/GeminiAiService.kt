@@ -54,7 +54,7 @@ object GeminiAiService {
     }
 
     /**
-     * Gửi tin nhắn đến Gemini API (Thử model chính -> thử model phụ -> Tự động dò List Models API -> Local Fallback)
+     * Gửi tin nhắn đến Gemini API (Thử model chính -> tự động thử các model văn bản khả dụng -> Local Fallback)
      */
     suspend fun sendMessage(userQuery: String): ChatMessage = withContext(Dispatchers.IO) {
         val currentTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -74,34 +74,54 @@ object GeminiAiService {
         val systemContext = buildSystemContext(products)
         val fullPrompt = "$systemContext\n\nNgười dùng hỏi: $userQuery"
 
-        // 1. Dùng cachedModelName nếu đã dò ra trước đó, ngược lại thử gemini-2.5-flash
-        var activeModel = cachedModelName ?: "gemini-2.5-flash"
+        val errorLogs = mutableListOf<String>()
+
+        // 1. Thử cachedModelName nếu đã từng gọi thành công trước đó, mặc định dùng gemini-3.8-flash
+        val primaryModel = cachedModelName ?: "gemini-3.8-flash"
+        var activeModel = primaryModel
+
         var result = executeGeminiRequest(activeModel, apiKey, fullPrompt)
 
-        // 2. Nếu model chính không thành công, thử lại với gemini-2.0-flash
-        if (result.isFailure && cachedModelName == null) {
-            val err1 = result.exceptionOrNull()?.message ?: ""
-            Log.w(LOG_TAG, "Thử $activeModel thất bại ($err1). Đang thử gemini-2.0-flash...")
-            activeModel = "gemini-2.0-flash"
-            result = executeGeminiRequest(activeModel, apiKey, fullPrompt)
+        if (result.isFailure) {
+            val err = result.exceptionOrNull()?.message ?: "Lỗi HTTP"
+            errorLogs.add("$activeModel: $err")
+            Log.w(LOG_TAG, "Model $activeModel thất bại: $err")
+
+            if (cachedModelName != null) {
+                cachedModelName = null // Xóa cache nếu model lưu tạm bị lỗi
+            }
         }
 
-        // 3. Nếu vẫn thất bại, gọi List Models API để tự động phát hiện model Gemini khả dụng trên Cloud
-        if (result.isFailure && cachedModelName == null) {
-            Log.w(LOG_TAG, "Thử các model mặc định đều thất bại. Đang tự động dò tìm qua List Models API...")
-            val discoveredModel = discoverAvailableModel(apiKey)
-            if (!discoveredModel.isNullOrBlank()) {
-                cachedModelName = discoveredModel
-                activeModel = discoveredModel
-                Log.i(LOG_TAG, "Đã dò tìm thành công model hợp lệ: $discoveredModel. Đang gửi lại câu hỏi...")
-                result = executeGeminiRequest(discoveredModel, apiKey, fullPrompt)
+        // 2. Nếu model chính thất bại, gọi List Models API để tự động phát hiện danh sách model chat văn bản hợp lệ
+        if (result.isFailure) {
+            Log.w(LOG_TAG, "Đang tự động dò tìm các model văn bản khả dụng qua List Models API...")
+            val candidateModels = discoverAvailableModel(apiKey)
+
+            for (cand in candidateModels) {
+                if (cand == primaryModel) continue // Bỏ qua model đã thử bị lỗi
+
+                Log.i(LOG_TAG, "Đang thử model dự phòng: $cand...")
+                activeModel = cand
+                val candResult = executeGeminiRequest(cand, apiKey, fullPrompt)
+
+                if (candResult.isSuccess) {
+                    result = candResult
+                    cachedModelName = cand // CHỈ GÁN CACHE KHI GỌI THÀNH CÔNG HTTP 200
+                    Log.i(LOG_TAG, "Model $cand phản hồi thành công (HTTP 200)! Đã lưu cache.")
+                    break
+                } else {
+                    val candErr = candResult.exceptionOrNull()?.message ?: "Lỗi HTTP"
+                    errorLogs.add("$cand: $candErr")
+                    Log.w(LOG_TAG, "Model dự phòng $cand thất bại: $candErr")
+                }
             }
+        } else {
+            cachedModelName = activeModel // Gán cache khi primaryModel thành công
         }
 
         if (result.isSuccess) {
             val replyText = result.getOrNull().orEmpty()
             if (replyText.isNotBlank()) {
-                cachedModelName = activeModel // Cache lại model thành công cho các tin nhắn sau
                 val recommendations = matchRecommendedProducts("$userQuery $replyText", products)
                 return@withContext ChatMessage(
                     id = "msg_${System.currentTimeMillis()}",
@@ -115,10 +135,10 @@ object GeminiAiService {
             }
         }
 
-        val finalErr = result.exceptionOrNull()?.message ?: "Lỗi kết nối Gemini API"
-        Log.e(LOG_TAG, "Gửi tin nhắn Gemini thất bại: $finalErr")
+        val finalDiag = errorLogs.joinToString(" | ").ifBlank { result.exceptionOrNull()?.message ?: "Lỗi kết nối Gemini API" }
+        Log.e(LOG_TAG, "Tất cả model Gemini API đều thất bại: $finalDiag")
 
-        return@withContext generateLocalFallbackResponse(userQuery, products, currentTime, finalErr)
+        return@withContext generateLocalFallbackResponse(userQuery, products, currentTime, finalDiag)
     }
 
     private fun executeGeminiRequest(
@@ -148,8 +168,8 @@ object GeminiAiService {
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                connectTimeout = 10000
-                readTimeout = 12000
+                connectTimeout = 30000 // Tăng thời gian chờ kết nối lên 30 giây
+                readTimeout = 60000    // Tăng thời gian chờ đọc phản hồi lên 60 giây
                 doOutput = true
             }
 
@@ -198,13 +218,14 @@ object GeminiAiService {
         return Result.failure(Exception("Phản hồi rỗng từ $cleanModel"))
     }
 
-    private fun discoverAvailableModel(apiKey: String): String? {
+    private fun discoverAvailableModel(apiKey: String): List<String> {
+        val resultList = mutableListOf<String>()
         try {
             val listUrl = "https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey"
             val conn = (URL(listUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 8000
-                readTimeout = 8000
+                connectTimeout = 15000
+                readTimeout = 30000
             }
 
             val code = conn.responseCode
@@ -213,8 +234,11 @@ object GeminiAiService {
                 val json = JSONObject(body)
                 val modelsArray = json.optJSONArray("models")
                 if (modelsArray != null) {
-                    var bestFlashModel: String? = null
-                    var fallbackModel: String? = null
+                    // Danh sách từ khóa bị loại trừ hoàn toàn (không phải model chat văn bản)
+                    val excludedKeywords = listOf(
+                        "tts", "audio", "image", "imagen", "veo", "embedding",
+                        "aqa", "live", "native", "vision", "robotics", "computer"
+                    )
 
                     for (i in 0 until modelsArray.length()) {
                         val mObj = modelsArray.optJSONObject(i) ?: continue
@@ -233,18 +257,20 @@ object GeminiAiService {
 
                         if (supportsGenerate && rawName.isNotBlank()) {
                             val cleanName = rawName.removePrefix("models/")
-                            if (cleanName.contains("flash", ignoreCase = true)) {
-                                bestFlashModel = cleanName
-                                break
-                            } else if (fallbackModel == null) {
-                                fallbackModel = cleanName
+                            val lowerCleanName = cleanName.lowercase(Locale.getDefault())
+
+                            var isExcluded = false
+                            for (kw in excludedKeywords) {
+                                if (lowerCleanName.contains(kw)) {
+                                    isExcluded = true
+                                    break
+                                }
+                            }
+
+                            if (!isExcluded) {
+                                resultList.add(cleanName)
                             }
                         }
-                    }
-                    val selected = bestFlashModel ?: fallbackModel
-                    if (selected != null) {
-                        Log.i(LOG_TAG, "Dò tìm thấy model hỗ trợ generateContent: $selected")
-                        return selected
                     }
                 }
             } else {
@@ -258,7 +284,15 @@ object GeminiAiService {
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Lỗi gọi List Models API: ${e.localizedMessage}", e)
         }
-        return null
+
+        // Ưu tiên các model có chữ "flash"
+        return resultList.sortedWith(Comparator { m1, m2 ->
+            val m1Flash = m1.contains("flash", ignoreCase = true)
+            val m2Flash = m2.contains("flash", ignoreCase = true)
+            if (m1Flash && !m2Flash) -1
+            else if (!m1Flash && m2Flash) 1
+            else m1.compareTo(m2)
+        })
     }
 
     private fun buildSystemContext(products: List<Product>): String {
@@ -276,8 +310,9 @@ object GeminiAiService {
         }
 
         sb.append("\nYêu cầu:\n")
-        sb.append("- Trả lời thân thiện bằng tiếng Việt xưng 'mình' và gọi 'bạn' hoặc 'Sen'.\n")
-        sb.append("- Trả lời tư vấn ngắn gọn, hữu ích (khoảng 2-4 câu).\n")
+        sb.append("- Trả lời thân thiện bằng tiếng Việt thuần túy, xưng 'mình' và gọi 'bạn' hoặc 'Sen'.\n")
+        sb.append("- Trả lời tư vấn ngắn gọn, hữu ích và súc tích (khoảng 2 đến 4 câu).\n")
+        sb.append("- TUYỆT ĐỐI KHÔNG dùng định dạng Markdown như dấu sao (** hoặc *), không dùng danh sách gạch đầu dòng.\n")
         sb.append("- Ưu tiên tiến cử đúng các sản phẩm có trong danh sách cửa hàng ở trên nếu phù hợp với nhu cầu của người dùng.\n")
 
         return sb.toString()
@@ -292,13 +327,23 @@ object GeminiAiService {
                 val content = candidate.optJSONObject("content")
                 val parts = content?.optJSONArray("parts")
                 if (parts != null && parts.length() > 0) {
-                    return parts.getJSONObject(0).optString("text", "")
+                    val rawText = parts.getJSONObject(0).optString("text", "")
+                    return cleanMarkdownFormatting(rawText)
                 }
             }
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Lỗi parse JSON phản hồi từ Gemini", e)
         }
         return ""
+    }
+
+    private fun cleanMarkdownFormatting(text: String): String {
+        return text.replace("**", "")
+            .replace("*", "")
+            .replace("### ", "")
+            .replace("## ", "")
+            .replace("# ", "")
+            .trim()
     }
 
     private fun generateLocalFallbackResponse(
