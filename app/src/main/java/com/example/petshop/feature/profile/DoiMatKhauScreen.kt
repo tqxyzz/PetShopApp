@@ -1,5 +1,6 @@
 package com.example.petshop.feature.profile
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.example.petshop.R
 import com.example.petshop.ui.components.PetShopTextField
 import com.example.petshop.ui.theme.*
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun DoiMatKhauScreen(
@@ -33,10 +37,37 @@ fun DoiMatKhauScreen(
     onPasswordUpdated: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var currentPassword by remember { mutableStateOf("PetLover2023@") }
-    var newPassword by remember { mutableStateOf("BongBong@2024Pet") }
-    var confirmPassword by remember { mutableStateOf("BongBong@2024Pet") }
+    val context = LocalContext.current
+    var currentPassword by remember { mutableStateOf("Đang tải từ Database...") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var logoutAllDevices by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val currentUser = FirebaseAuth.getInstance().currentUser
+        val uid = currentUser?.uid ?: ""
+        if (uid.isNotBlank()) {
+            FirebaseFirestore.getInstance().collection("accounts").document(uid).get()
+                .addOnSuccessListener { doc ->
+                    if (doc.exists()) {
+                        val dbPass = doc.getString("mat_khau")
+                        if (!dbPass.isNullOrBlank()) {
+                            currentPassword = dbPass
+                        } else {
+                            currentPassword = "••••••••••••"
+                        }
+                    } else {
+                        currentPassword = "••••••••••••"
+                    }
+                }
+                .addOnFailureListener {
+                    currentPassword = "••••••••••••"
+                }
+        } else {
+            currentPassword = "••••••••••••"
+        }
+    }
 
     Column(
         modifier = modifier
@@ -178,33 +209,18 @@ fun DoiMatKhauScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Current Password
+            // Current Password (Loaded from Database)
             Column {
                 PetShopTextField(
                     value = currentPassword,
-                    onValueChange = { currentPassword = it },
-                    label = "Mật khẩu hiện tại",
-                    placeholder = "Nhập mật khẩu hiện tại",
+                    onValueChange = { /* Read only from database */ },
+                    label = "Mật khẩu hiện tại (Từ Database)",
+                    placeholder = "Đang tải...",
                     isPassword = true
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Text(
-                        text = "Quên mật khẩu?",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryCTA,
-                        modifier = Modifier
-                            .clickable { /* Forgot password */ }
-                            .padding(4.dp)
-                    )
-                }
             }
 
-            // New Password
+            // New Password (Left blank for user to enter)
             Column {
                 PetShopTextField(
                     value = newPassword,
@@ -255,10 +271,10 @@ fun DoiMatKhauScreen(
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = "• Rất mạnh",
+                                text = if (newPassword.length >= 8) "• Rất mạnh" else "• Chưa đạt",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = SuccessText
+                                color = if (newPassword.length >= 8) SuccessText else DangerText
                             )
                         }
                     }
@@ -268,13 +284,14 @@ fun DoiMatKhauScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        repeat(4) {
+                        repeat(4) { idx ->
+                            val isActive = (newPassword.length >= (idx + 2) * 2)
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(3.dp))
-                                    .background(SuccessText)
+                                    .background(if (isActive) SuccessText else BorderDivider)
                             )
                         }
                     }
@@ -403,7 +420,7 @@ fun DoiMatKhauScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Update Button & Support Link
+        // Update Button
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -412,7 +429,53 @@ fun DoiMatKhauScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Button(
-                onClick = { onPasswordUpdated() },
+                onClick = {
+                    if (newPassword.isBlank()) {
+                        Toast.makeText(context, "Vui lòng nhập mật khẩu mới!", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (newPassword != confirmPassword) {
+                        Toast.makeText(context, "Mật khẩu xác nhận không trùng khớp!", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (newPassword.length < 8) {
+                        Toast.makeText(context, "Mật khẩu mới phải có ít nhất 8 ký tự!", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+
+                    isLoading = true
+                    val currentUser = FirebaseAuth.getInstance().currentUser
+                    val uid = currentUser?.uid ?: ""
+
+                    // Update in Firebase Auth
+                    currentUser?.updatePassword(newPassword)
+                        ?.addOnSuccessListener {
+                            // Update in Firestore accounts collection
+                            if (uid.isNotBlank()) {
+                                FirebaseFirestore.getInstance().collection("accounts").document(uid)
+                                    .update("mat_khau", newPassword)
+                                    .addOnSuccessListener {
+                                        isLoading = false
+                                        Toast.makeText(context, "Đổi mật khẩu thành công!", Toast.LENGTH_SHORT).show()
+                                        onPasswordUpdated()
+                                    }
+                                    .addOnFailureListener {
+                                        isLoading = false
+                                        Toast.makeText(context, "Đã cập nhật Auth nhưng lỗi lưu Database", Toast.LENGTH_SHORT).show()
+                                        onPasswordUpdated()
+                                    }
+                            } else {
+                                isLoading = false
+                                Toast.makeText(context, "Đổi mật khẩu thành công!", Toast.LENGTH_SHORT).show()
+                                onPasswordUpdated()
+                            }
+                        }
+                        ?.addOnFailureListener { e ->
+                            isLoading = false
+                            Toast.makeText(context, "Lỗi đổi mật khẩu: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                        }
+                },
+                enabled = !isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -430,36 +493,12 @@ fun DoiMatKhauScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Cập nhật mật khẩu",
+                        text = if (isLoading) "Đang cập nhật..." else "Cập nhật mật khẩu",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = OnPrimaryText
                     )
                 }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_headset),
-                    contentDescription = null,
-                    tint = MutedText,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "Cần hỗ trợ? Liên hệ",
-                    fontSize = 12.sp,
-                    color = MutedText
-                )
-                Text(
-                    text = "Đội chăm sóc Sen & Cún",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryCTA,
-                    modifier = Modifier.clickable { /* Support */ }
-                )
             }
         }
     }

@@ -52,6 +52,8 @@ import com.example.petshop.feature.profile.CaiDatThongBaoScreen
 import com.example.petshop.feature.profile.NgonNguGiaoDienScreen
 import com.example.petshop.feature.profile.BaoTriScreen
 import com.example.petshop.feature.profile.NgoaiTuyenScreen
+import com.example.petshop.feature.profile.ThongBaoScreen
+import com.example.petshop.feature.profile.PhuongThucThanhToanScreen
 import com.example.petshop.ui.theme.PetShopTheme
 
 sealed class AppScreen {
@@ -90,6 +92,8 @@ sealed class AppScreen {
     object NgonNguGiaoDien : AppScreen()
     object BaoTri : AppScreen()
     object NgoaiTuyen : AppScreen()
+    object ThongBao : AppScreen()
+    object PhuongThucThanhToan : AppScreen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -178,7 +182,7 @@ class MainActivity : ComponentActivity() {
                                         checkAuthAndProceed { currentScreen = AppScreen.Cart }
                                     },
                                     onNavigateToProfile = {
-                                        checkAuthAndProceed { currentScreen = AppScreen.CaNhan }
+                                        currentScreen = AppScreen.CaNhan
                                     },
                                     onNavigateToAssistant = {
                                         checkAuthAndProceed { /* Handle assistant */ }
@@ -235,7 +239,7 @@ class MainActivity : ComponentActivity() {
                                 CategoryProductListScreen(
                                     categoryTitle = activeCategoryTitle,
                                     onBack = {
-                                        currentScreen = AppScreen.Home
+                                        currentScreen = AppScreen.Category
                                     }
                                 )
                             }
@@ -275,7 +279,9 @@ class MainActivity : ComponentActivity() {
                                             selectedProduct = p
                                             currentScreen = AppScreen.ProductDetail
                                         },
-                                        onNavigateToProfile = { currentScreen = AppScreen.CaNhan }
+                                        onNavigateToProfile = {
+                                            currentScreen = AppScreen.CaNhan
+                                        }
                                     )
                                 }
                             }
@@ -340,6 +346,12 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToLanguageAppearance = {
                                         currentScreen = AppScreen.NgonNguGiaoDien
                                     },
+                                    onNavigateToNotifications = {
+                                        currentScreen = AppScreen.ThongBao
+                                    },
+                                    onNavigateToPaymentMethods = {
+                                        currentScreen = AppScreen.PhuongThucThanhToan
+                                    },
                                     onNavigateToHome = {
                                         currentScreen = AppScreen.Home
                                     },
@@ -351,6 +363,12 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onLogout = {
                                         currentScreen = AppScreen.Login
+                                    },
+                                    onNavigateToLogin = {
+                                        currentScreen = AppScreen.Login
+                                    },
+                                    onNavigateToRegister = {
+                                        currentScreen = AppScreen.Register
                                     }
                                 )
                             }
@@ -486,6 +504,20 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onViewOfflineCart = {
                                         currentScreen = AppScreen.Home
+                                    }
+                                )
+                            }
+                            is AppScreen.ThongBao -> {
+                                ThongBaoScreen(
+                                    onBack = {
+                                        currentScreen = AppScreen.CaNhan
+                                    }
+                                )
+                            }
+                            is AppScreen.PhuongThucThanhToan -> {
+                                PhuongThucThanhToanScreen(
+                                    onBack = {
+                                        currentScreen = AppScreen.CaNhan
                                     }
                                 )
                             }

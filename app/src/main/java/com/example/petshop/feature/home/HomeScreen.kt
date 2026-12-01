@@ -46,6 +46,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -865,7 +866,7 @@ fun FlashSaleCard(
 ) {
     Box(
         modifier = Modifier
-            .width(150.dp)
+            .width(160.dp)
             .shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
             .clip(RoundedCornerShape(16.dp))
             .background(CardSurface)
@@ -877,7 +878,7 @@ fun FlashSaleCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(110.dp)
+                    .height(115.dp)
                     .background(Color(0xFFFFF7F2)),
                 contentAlignment = Alignment.Center
             ) {
@@ -899,11 +900,11 @@ fun FlashSaleCard(
                             .align(Alignment.TopStart)
                             .clip(RoundedCornerShape(bottomEnd = 12.dp, topStart = 16.dp))
                             .background(DangerText)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = product.discountPercent,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -917,7 +918,8 @@ fun FlashSaleCard(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -942,25 +944,25 @@ fun FlashSaleCard(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Progress Bar: ĐÃ BÁN xx%
+                // Progress Bar Button / Sold Tag
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(16.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFFFFE8E2)),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.85f)
-                            .height(16.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .height(20.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(PrimaryCTA)
                     )
                     Text(
                         text = "ĐÃ BÁN ${product.soldCount}",
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         modifier = Modifier.align(Alignment.Center)

@@ -24,23 +24,38 @@ import androidx.compose.ui.unit.sp
 import com.example.petshop.R
 import com.example.petshop.ui.theme.*
 
+object NotificationSettingsStore {
+    var masterToggle by mutableStateOf(true)
+    var orderStatus by mutableStateOf(true)
+    var deliverySuccess by mutableStateOf(true)
+    var flashSale by mutableStateOf(true)
+    var bossOffers by mutableStateOf(true)
+    var pointsWallet by mutableStateOf(true)
+    var aiNutrition by mutableStateOf(true)
+    var petBot by mutableStateOf(true)
+    var pushNotif by mutableStateOf(true)
+    var smsNotif by mutableStateOf(true)
+    var emailNotif by mutableStateOf(false)
+    var doNotDisturb by mutableStateOf(true)
+}
+
 @Composable
 fun CaiDatThongBaoScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var masterToggle by remember { mutableStateOf(true) }
-    var orderStatus by remember { mutableStateOf(true) }
-    var deliverySuccess by remember { mutableStateOf(true) }
-    var flashSale by remember { mutableStateOf(true) }
-    var bossOffers by remember { mutableStateOf(true) }
-    var pointsWallet by remember { mutableStateOf(true) }
-    var aiNutrition by remember { mutableStateOf(true) }
-    var petBot by remember { mutableStateOf(true) }
-    var pushNotif by remember { mutableStateOf(true) }
-    var smsNotif by remember { mutableStateOf(true) }
-    var emailNotif by remember { mutableStateOf(false) }
-    var doNotDisturb by remember { mutableStateOf(true) }
+    var masterToggle by remember { mutableStateOf(NotificationSettingsStore.masterToggle) }
+    var orderStatus by remember { mutableStateOf(NotificationSettingsStore.orderStatus) }
+    var deliverySuccess by remember { mutableStateOf(NotificationSettingsStore.deliverySuccess) }
+    var flashSale by remember { mutableStateOf(NotificationSettingsStore.flashSale) }
+    var bossOffers by remember { mutableStateOf(NotificationSettingsStore.bossOffers) }
+    var pointsWallet by remember { mutableStateOf(NotificationSettingsStore.pointsWallet) }
+    var aiNutrition by remember { mutableStateOf(NotificationSettingsStore.aiNutrition) }
+    var petBot by remember { mutableStateOf(NotificationSettingsStore.petBot) }
+    var pushNotif by remember { mutableStateOf(NotificationSettingsStore.pushNotif) }
+    var smsNotif by remember { mutableStateOf(NotificationSettingsStore.smsNotif) }
+    var emailNotif by remember { mutableStateOf(NotificationSettingsStore.emailNotif) }
+    var doNotDisturb by remember { mutableStateOf(NotificationSettingsStore.doNotDisturb) }
 
     Column(
         modifier = modifier
@@ -145,14 +160,14 @@ fun CaiDatThongBaoScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(SuccessBg)
+                                .background(if (masterToggle) SuccessBg else SecondarySurface)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = "Đang bật",
+                                text = if (masterToggle) "Đang bật" else "Đang tắt",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = SuccessText
+                                color = if (masterToggle) SuccessText else MutedText
                             )
                         }
                     }
@@ -167,7 +182,10 @@ fun CaiDatThongBaoScreen(
 
                 Switch(
                     checked = masterToggle,
-                    onCheckedChange = { masterToggle = it },
+                    onCheckedChange = {
+                        masterToggle = it
+                        NotificationSettingsStore.masterToggle = it
+                    },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = OnPrimaryText,
                         checkedTrackColor = PrimaryCTA,
@@ -181,34 +199,64 @@ fun CaiDatThongBaoScreen(
         ThongBaoSection(
             title = "📦 Đơn hàng & Giao vận",
             items = listOf(
-                ThongBaoToggleItem("Cập nhật trạng thái đơn hàng", "Đã xác nhận, Đang chuẩn bị pate hạt, Shipper đang giao hỏa tốc đến tận tay Sen.", orderStatus) { orderStatus = it },
-                ThongBaoToggleItem("Thông báo giao hàng thành công", "Kèm nhắc nhở đánh giá chất lượng món ăn & nhận ngay xu tích lũy Pet Points.", deliverySuccess) { deliverySuccess = it }
+                ThongBaoToggleItem("Cập nhật trạng thái đơn hàng", "Đã xác nhận, Đang chuẩn bị pate hạt, Shipper đang giao hỏa tốc đến tận tay Sen.", orderStatus) {
+                    orderStatus = it
+                    NotificationSettingsStore.orderStatus = it
+                },
+                ThongBaoToggleItem("Thông báo giao hàng thành công", "Kèm nhắc nhở đánh giá chất lượng món ăn & nhận ngay xu tích lũy Pet Points.", deliverySuccess) {
+                    deliverySuccess = it
+                    NotificationSettingsStore.deliverySuccess = it
+                }
             )
         )
 
         ThongBaoSection(
             title = "🎁 Ưu đãi & Điểm thưởng Boss Cưng",
             items = listOf(
-                ThongBaoToggleItem("Flash Sale & Giảm giá chớp nhoáng", "Nhắc nhở kịp thời giờ vàng săn hạt thơm ngon & pate giá sốc mỗi tuần.", flashSale) { flashSale = it },
-                ThongBaoToggleItem("Ưu đãi độc quyền theo hồ sơ Boss", "Voucher sinh nhật bé Miu, giảm giá thức ăn chuẩn khẩu vị riêng của Boss cưng.", bossOffers) { bossOffers = it },
-                ThongBaoToggleItem("Biến động ví Pet Points", "Nhắc điểm danh nhận xu cưng mỗi ngày và cảnh báo khi Pet Points sắp hết hạn.", pointsWallet) { pointsWallet = it }
+                ThongBaoToggleItem("Flash Sale & Giảm giá chớp nhoáng", "Nhắc nhở kịp thời giờ vàng săn hạt thơm ngon & pate giá sốc mỗi tuần.", flashSale) {
+                    flashSale = it
+                    NotificationSettingsStore.flashSale = it
+                },
+                ThongBaoToggleItem("Ưu đãi độc quyền theo hồ sơ Boss", "Voucher sinh nhật bé Miu, giảm giá thức ăn chuẩn khẩu vị riêng của Boss cưng.", bossOffers) {
+                    bossOffers = it
+                    NotificationSettingsStore.bossOffers = it
+                },
+                ThongBaoToggleItem("Biến động ví Pet Points", "Nhắc điểm danh nhận xu cưng mỗi ngày và cảnh báo khi Pet Points sắp hết hạn.", pointsWallet) {
+                    pointsWallet = it
+                    NotificationSettingsStore.pointsWallet = it
+                }
             )
         )
 
         ThongBaoSection(
             title = "✨ Trợ lý AI & Chăm sóc sinh hoạt",
             items = listOf(
-                ThongBaoToggleItem("Lời khuyên dinh dưỡng định kỳ từ AI", "Nhắc bổ sung nước mùa nóng, điều chỉnh khẩu phần hạt khi Boss tăng cân.", aiNutrition) { aiNutrition = it },
-                ThongBaoToggleItem("Tin nhắn từ Avocado PetBot", "Phản hồi tự động giải đáp thắc mắc về kích thước phụ kiện và vị pate ưa thích.", petBot) { petBot = it }
+                ThongBaoToggleItem("Lời khuyên dinh dưỡng định kỳ từ AI", "Nhắc bổ sung nước mùa nóng, điều chỉnh khẩu phần hạt khi Boss tăng cân.", aiNutrition) {
+                    aiNutrition = it
+                    NotificationSettingsStore.aiNutrition = it
+                },
+                ThongBaoToggleItem("Tin nhắn từ Avocado PetBot", "Phản hồi tự động giải đáp thắc mắc về kích thước phụ kiện và vị pate ưa thích.", petBot) {
+                    petBot = it
+                    NotificationSettingsStore.petBot = it
+                }
             )
         )
 
         ThongBaoSection(
             title = "📡 Kênh nhận thông báo",
             items = listOf(
-                ThongBaoToggleItem("Thông báo đẩy ứng dụng", "Push Notifications trên màn hình khóa", pushNotif) { pushNotif = it },
-                ThongBaoToggleItem("Tin nhắn SMS", "Chỉ nhận mã OTP bảo mật & Shipper gọi", smsNotif) { smsNotif = it },
-                ThongBaoToggleItem("Email bản tin & Hóa đơn", "Bản tin tháng & hóa đơn điện tử VAT", emailNotif) { emailNotif = it }
+                ThongBaoToggleItem("Thông báo đẩy ứng dụng", "Push Notifications trên màn hình khóa", pushNotif) {
+                    pushNotif = it
+                    NotificationSettingsStore.pushNotif = it
+                },
+                ThongBaoToggleItem("Tin nhắn SMS", "Chỉ nhận mã OTP bảo mật & Shipper gọi", smsNotif) {
+                    smsNotif = it
+                    NotificationSettingsStore.smsNotif = it
+                },
+                ThongBaoToggleItem("Email bản tin & Hóa đơn", "Bản tin tháng & hóa đơn điện tử VAT", emailNotif) {
+                    emailNotif = it
+                    NotificationSettingsStore.emailNotif = it
+                }
             )
         )
 
@@ -267,7 +315,10 @@ fun CaiDatThongBaoScreen(
 
                     Switch(
                         checked = doNotDisturb,
-                        onCheckedChange = { doNotDisturb = it },
+                        onCheckedChange = {
+                            doNotDisturb = it
+                            NotificationSettingsStore.doNotDisturb = it
+                        },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = OnPrimaryText,
                             checkedTrackColor = PrimaryCTA,
