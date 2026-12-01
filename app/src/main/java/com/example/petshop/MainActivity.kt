@@ -115,6 +115,8 @@ class MainActivity : ComponentActivity() {
                 var activeCategoryTitle by remember { mutableStateOf("Đồ Dùng & Thức Ăn Cho Chó") }
                 var activeSearchQuery by remember { mutableStateOf("hạt cho chó") }
                 var selectedProduct by remember { mutableStateOf<com.example.petshop.data.model.Product?>(null) }
+                var categoryProductListOrigin by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
+                var productDetailOrigin by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
                 val cartViewModel: CartViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
                 val checkoutViewModel: CheckoutViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 
@@ -203,6 +205,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onNavigateToProductDetail = { prod ->
                                         selectedProduct = prod
+                                        productDetailOrigin = AppScreen.Home
                                         currentScreen = AppScreen.ProductDetail
                                     },
                                     onNavigateToSearchHistory = {
@@ -213,6 +216,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onNavigateToCategoryProductList = { categoryTitle ->
                                         activeCategoryTitle = categoryTitle
+                                        categoryProductListOrigin = AppScreen.Home
                                         currentScreen = AppScreen.CategoryProductList
                                     }
                                 )
@@ -221,6 +225,9 @@ class MainActivity : ComponentActivity() {
                                 FlashSaleScreen(
                                     onBack = {
                                         currentScreen = AppScreen.Home
+                                    },
+                                    onNavigateToCart = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.Cart }
                                     }
                                 )
                             }
@@ -235,6 +242,9 @@ class MainActivity : ComponentActivity() {
                                 OfficialBrandsScreen(
                                     onBack = {
                                         currentScreen = AppScreen.Home
+                                    },
+                                    onNavigateToCart = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.Cart }
                                     }
                                 )
                             }
@@ -243,9 +253,19 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToHome = {
                                         currentScreen = AppScreen.Home
                                     },
+                                    onNavigateToCart = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.Cart }
+                                    },
                                     onNavigateToCategoryProductList = { categoryTitle ->
                                         activeCategoryTitle = categoryTitle
+                                        categoryProductListOrigin = AppScreen.Category
                                         currentScreen = AppScreen.CategoryProductList
+                                    },
+                                    onNavigateToProfile = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.Home }
+                                    },
+                                    onNavigateToAssistant = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.Home }
                                     }
                                 )
                             }
@@ -253,7 +273,15 @@ class MainActivity : ComponentActivity() {
                                 CategoryProductListScreen(
                                     categoryTitle = activeCategoryTitle,
                                     onBack = {
-                                        currentScreen = AppScreen.Category
+                                        currentScreen = categoryProductListOrigin
+                                    },
+                                    onNavigateToCart = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.Cart }
+                                    },
+                                    onProductClick = { prod ->
+                                        selectedProduct = prod
+                                        productDetailOrigin = AppScreen.CategoryProductList
+                                        currentScreen = AppScreen.ProductDetail
                                     }
                                 )
                             }
@@ -318,29 +346,28 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             is AppScreen.ProductDetail -> {
-                                if (selectedProduct != null) {
-                                    ProductDetailScreen(
-                                        product = selectedProduct!!,
-                                        onBack = { currentScreen = AppScreen.Home },
-                                        onAddToCart = { cartViewModel.addToCart(selectedProduct!!) },
-                                        onBuyNow = { currentScreen = AppScreen.Cart }
-                                    )
-                                } else {
-                                    HomeScreen(
-                                        onNavigateToFlashSale = { currentScreen = AppScreen.FlashSale },
-                                        onNavigateToVoucher = { currentScreen = AppScreen.Voucher },
-                                        onNavigateToCategory = { currentScreen = AppScreen.Category },
-                                        onNavigateToBrand = { currentScreen = AppScreen.Brand },
-                                        onNavigateToCart = { currentScreen = AppScreen.Cart },
-                                        onNavigateToProductDetail = { p ->
-                                            selectedProduct = p
-                                            currentScreen = AppScreen.ProductDetail
-                                        },
-                                        onNavigateToProfile = {
-                                            currentScreen = AppScreen.CaNhan
+                                ProductDetailScreen(
+                                    product = selectedProduct,
+                                    onBack = {
+                                        currentScreen = productDetailOrigin
+                                    },
+                                    onNavigateToCart = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.Cart }
+                                    },
+                                    onAddToCart = { prod ->
+                                        checkAuthAndProceed {
+                                            cartViewModel.addToCart(prod)
                                         }
-                                    )
-                                }
+                                    },
+                                    onBuyNow = {
+                                        checkAuthAndProceed {
+                                            if (selectedProduct != null) {
+                                                cartViewModel.addToCart(selectedProduct!!)
+                                            }
+                                            currentScreen = AppScreen.Cart
+                                        }
+                                    }
+                                )
                             }
                             is AppScreen.Cart -> {
                                 CartScreen(

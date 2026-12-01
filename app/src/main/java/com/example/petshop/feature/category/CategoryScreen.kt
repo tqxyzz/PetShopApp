@@ -199,7 +199,8 @@ fun CategoryScreen(
                     sampleDogCategoryGroups.forEach { group ->
                         CategoryGroupSection(
                             group = group,
-                            onSeeAll = { onNavigateToCategoryProductList(group.title) }
+                            onSeeAll = { onNavigateToCategoryProductList(group.title) },
+                            onSubCategoryClick = { subName -> onNavigateToCategoryProductList(subName) }
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                     }
@@ -440,7 +441,8 @@ fun CategoryPromoBanner() {
 @Composable
 fun CategoryGroupSection(
     group: CategoryGroup,
-    onSeeAll: () -> Unit
+    onSeeAll: () -> Unit,
+    onSubCategoryClick: (String) -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -490,7 +492,7 @@ fun CategoryGroupSection(
                     rowItems.forEach { subItem ->
                         SubCategoryCard(
                             item = subItem,
-                            onClick = onSeeAll,
+                            onClick = { onSubCategoryClick(subItem.name) },
                             modifier = Modifier.weight(1f)
                         )
                     }
