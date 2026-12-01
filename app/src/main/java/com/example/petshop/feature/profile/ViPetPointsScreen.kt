@@ -1,5 +1,6 @@
 package com.example.petshop.feature.profile
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -25,13 +27,23 @@ import androidx.compose.ui.unit.sp
 import com.example.petshop.R
 import com.example.petshop.ui.theme.*
 
+object PetPointsWalletStore {
+    var pointsBalance by mutableStateOf(1250)
+    var streakCount by mutableStateOf(4)
+    var isCheckedInToday by mutableStateOf(false)
+}
+
 @Composable
 fun ViPetPointsScreen(
     onBack: () -> Unit,
     onNavigateToHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var selectedRewardTab by remember { mutableStateOf("Tất cả") }
+    var pointsBalance by remember { mutableStateOf(PetPointsWalletStore.pointsBalance) }
+    var streakCount by remember { mutableStateOf(PetPointsWalletStore.streakCount) }
+    var isCheckedInToday by remember { mutableStateOf(PetPointsWalletStore.isCheckedInToday) }
 
     Column(
         modifier = modifier
@@ -167,7 +179,7 @@ fun ViPetPointsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "1.250",
+                            text = "%,d".format(pointsBalance).replace(',', '.'),
                             fontSize = 36.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -189,7 +201,7 @@ fun ViPetPointsScreen(
                     }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "💵 Quy đổi tương đương 125.000đ thanh toán trực tiếp",
+                        text = "💵 Quy đổi tương đương %,dđ thanh toán trực tiếp".format(pointsBalance * 100).replace(',', '.'),
                         fontSize = 12.sp,
                         color = Color.White.copy(alpha = 0.95f),
                         fontWeight = FontWeight.Medium
@@ -227,7 +239,15 @@ fun ViPetPointsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
-                        onClick = { /* Exchange */ },
+                        onClick = {
+                            if (pointsBalance >= 500) {
+                                pointsBalance -= 500
+                                PetPointsWalletStore.pointsBalance = pointsBalance
+                                Toast.makeText(context, "Đổi Voucher 50k thành công! Đã trừ 500 điểm.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Bạn cần ít nhất 500 điểm để đổi voucher này!", Toast.LENGTH_SHORT).show()
+                            }
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp),
@@ -245,7 +265,7 @@ fun ViPetPointsScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Đổi Voucher quà",
+                                text = "Đổi Voucher 500đ",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryCTA
@@ -334,7 +354,7 @@ fun ViPetPointsScreen(
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = "Chuỗi 4 ngày",
+                            text = "Chuỗi $streakCount ngày",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = SuccessText
@@ -350,7 +370,7 @@ fun ViPetPointsScreen(
                         Triple("N1", "+10đ", true),
                         Triple("N2", "+15đ", true),
                         Triple("N3", "+20đ", true),
-                        Triple("Hôm nay", "+30đ", false),
+                        Triple("Hôm nay", "+30đ", isCheckedInToday),
                         Triple("N5", "+25đ", false),
                         Triple("N6", "+35đ", false),
                         Triple("N7", "+100đ", false)
@@ -404,19 +424,33 @@ fun ViPetPointsScreen(
                                 text = reward,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isToday) PrimaryCTA else MutedText
+                                color = if (isToday && !isCheckedInToday) PrimaryCTA else MutedText
                             )
                         }
                     }
                 }
 
                 Button(
-                    onClick = { /* Check-in */ },
+                    onClick = {
+                        if (!isCheckedInToday) {
+                            isCheckedInToday = true
+                            streakCount += 1
+                            pointsBalance += 30
+                            PetPointsWalletStore.isCheckedInToday = true
+                            PetPointsWalletStore.streakCount = streakCount
+                            PetPointsWalletStore.pointsBalance = pointsBalance
+                            Toast.makeText(context, "Điểm danh thành công! +30 Pet Points 🐾", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Hôm nay bạn đã điểm danh rồi. Hẹn gặp lại ngày mai nhé!", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryCTA)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isCheckedInToday) SecondarySurface else PrimaryCTA
+                    )
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -425,14 +459,14 @@ fun ViPetPointsScreen(
                         Icon(
                             painter = painterResource(id = R.drawable.ic_piggy),
                             contentDescription = null,
-                            tint = OnPrimaryText,
+                            tint = if (isCheckedInToday) SecondaryText else OnPrimaryText,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Điểm danh nhận 30 Pet Points",
+                            text = if (isCheckedInToday) "✓ Đã điểm danh hôm nay (+30đ)" else "Điểm danh nhận 30 Pet Points",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = OnPrimaryText
+                            color = if (isCheckedInToday) SecondaryText else OnPrimaryText
                         )
                     }
                 }
@@ -472,9 +506,8 @@ fun ViPetPointsScreen(
             }
 
             val missions = listOf(
-                Triple("Đánh giá đơn #AVO-89", "+50đ • Kèm ảnh hoặc video khoảnh khắc Boss", "Đánh giá"),
-                Triple("Cập nhật sinh nhật Boss", "+40đ • Nhận quà bất ngờ trong tháng sinh", "Cập nhật"),
-                Triple("Mua sắm đơn hàng từ 30", "+5% • Tích lũy 5% giá trị đơn hàng", "Mua sắm")
+                Triple("Đánh giá đơn hàng #AVO", "+50đ • Kèm ảnh hoặc video khoảnh khắc Boss", "Đánh giá"),
+                Triple("Cập nhật sinh nhật Boss", "+40đ • Nhận quà bất ngờ trong tháng sinh", "Cập nhật")
             )
 
             missions.forEach { (title, desc, action) ->
@@ -522,7 +555,11 @@ fun ViPetPointsScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .background(AdminMaroon)
-                            .clickable { /* Do mission */ }
+                            .clickable {
+                                pointsBalance += if (action == "Đánh giá") 50 else 40
+                                PetPointsWalletStore.pointsBalance = pointsBalance
+                                Toast.makeText(context, "Hoàn thành nhiệm vụ! Đã nhận thưởng điểm.", Toast.LENGTH_SHORT).show()
+                            }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -669,7 +706,15 @@ fun ViPetPointsScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(AdminMaroon)
-                                .clickable { /* Exchange */ }
+                                .clickable {
+                                    if (pointsBalance >= 500) {
+                                        pointsBalance -= 500
+                                        PetPointsWalletStore.pointsBalance = pointsBalance
+                                        Toast.makeText(context, "Đổi quà thành công! Đã trừ 500 điểm.", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "Bạn không đủ điểm (cần 500đ)!", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -735,7 +780,15 @@ fun ViPetPointsScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(AdminMaroon)
-                                .clickable { /* Exchange */ }
+                                .clickable {
+                                    if (pointsBalance >= 350) {
+                                        pointsBalance -= 350
+                                        PetPointsWalletStore.pointsBalance = pointsBalance
+                                        Toast.makeText(context, "Đổi quà thành công! Đã trừ 350 điểm.", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "Bạn không đủ điểm (cần 350đ)!", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                             contentAlignment = Alignment.Center
                         ) {

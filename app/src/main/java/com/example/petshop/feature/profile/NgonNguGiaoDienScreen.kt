@@ -1,5 +1,6 @@
 package com.example.petshop.feature.profile
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,17 +28,26 @@ import androidx.compose.ui.unit.sp
 import com.example.petshop.R
 import com.example.petshop.ui.theme.*
 
+object LanguageAppearanceStore {
+    var selectedLanguage by mutableStateOf("Tiếng Việt (Mặc định)")
+    var selectedTheme by mutableStateOf("Sáng ấm áp (Light Warm)")
+    var fontSizeScale by mutableStateOf("Chuẩn (100%)")
+    var meowSound by mutableStateOf(true)
+    var hapticFeedback by mutableStateOf(true)
+}
+
 @Composable
 fun NgonNguGiaoDienScreen(
     onBack: () -> Unit,
     onSaveSuccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedLanguage by remember { mutableStateOf("Tiếng Việt (Mặc định)") }
-    var selectedTheme by remember { mutableStateOf("Sáng ấm áp (Light Warm)") }
-    var fontSizeScale by remember { mutableStateOf("Chuẩn (100%)") }
-    var meowSound by remember { mutableStateOf(true) }
-    var hapticFeedback by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+    var selectedLanguage by remember { mutableStateOf(LanguageAppearanceStore.selectedLanguage) }
+    var selectedTheme by remember { mutableStateOf(LanguageAppearanceStore.selectedTheme) }
+    var fontSizeScale by remember { mutableStateOf(LanguageAppearanceStore.fontSizeScale) }
+    var meowSound by remember { mutableStateOf(LanguageAppearanceStore.meowSound) }
+    var hapticFeedback by remember { mutableStateOf(LanguageAppearanceStore.hapticFeedback) }
 
     Column(
         modifier = modifier
@@ -210,7 +221,10 @@ fun NgonNguGiaoDienScreen(
                             if (isSelected) PrimaryCTA else BorderDivider,
                             RoundedCornerShape(14.dp)
                         )
-                        .clickable { selectedLanguage = langTitle }
+                        .clickable {
+                            selectedLanguage = langTitle
+                            LanguageAppearanceStore.selectedLanguage = langTitle
+                        }
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -304,7 +318,10 @@ fun NgonNguGiaoDienScreen(
                                 if (isSelected) PrimaryCTA else BorderDivider,
                                 RoundedCornerShape(16.dp)
                             )
-                            .clickable { selectedTheme = themeTitle }
+                            .clickable {
+                                selectedTheme = themeTitle
+                                LanguageAppearanceStore.selectedTheme = themeTitle
+                            }
                             .padding(10.dp)
                     ) {
                         Column(
@@ -425,7 +442,10 @@ fun NgonNguGiaoDienScreen(
                                 if (isSelected) AdminMaroon else BorderDivider,
                                 RoundedCornerShape(12.dp)
                             )
-                            .clickable { fontSizeScale = scale },
+                            .clickable {
+                                fontSizeScale = scale
+                                LanguageAppearanceStore.fontSizeScale = scale
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -510,7 +530,10 @@ fun NgonNguGiaoDienScreen(
 
                 Switch(
                     checked = meowSound,
-                    onCheckedChange = { meowSound = it },
+                    onCheckedChange = {
+                        meowSound = it
+                        LanguageAppearanceStore.meowSound = it
+                    },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = OnPrimaryText,
                         checkedTrackColor = PrimaryCTA,
@@ -541,7 +564,10 @@ fun NgonNguGiaoDienScreen(
 
                 Switch(
                     checked = hapticFeedback,
-                    onCheckedChange = { hapticFeedback = it },
+                    onCheckedChange = {
+                        hapticFeedback = it
+                        LanguageAppearanceStore.hapticFeedback = it
+                    },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = OnPrimaryText,
                         checkedTrackColor = PrimaryCTA,
@@ -560,7 +586,10 @@ fun NgonNguGiaoDienScreen(
                 .padding(horizontal = 20.dp)
         ) {
             Button(
-                onClick = { onSaveSuccess() },
+                onClick = {
+                    Toast.makeText(context, "Đã lưu cài đặt giao diện!", Toast.LENGTH_SHORT).show()
+                    onSaveSuccess()
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
