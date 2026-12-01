@@ -139,9 +139,10 @@ fun HomeScreen(
                 onCameraClick = onNavigateToCameraScan
             )
             Spacer(modifier = Modifier.height(12.dp))
-            // Admin Import Button Banner
+//            // Admin Import Button Banner
 //            val context = LocalContext.current
 //            var importStatus by remember { mutableStateOf<String?>(null) }
+//            var isImportSuccess by remember { mutableStateOf(true) }
 //
 //            Box(
 //                modifier = Modifier
@@ -151,8 +152,11 @@ fun HomeScreen(
 //                    .background(SecondarySurface)
 //                    .border(1.dp, PrimaryCTA, RoundedCornerShape(16.dp))
 //                    .clickable {
-//                        importProductsFromAssets(context)
-//                        importStatus = "Đã import toàn bộ 16 bảng chuẩn ERD lên Firestore!"
+//                        importStatus = "Đang import 16 bảng lên Firestore..."
+//                        importProductsFromAssets(context) { success, msg ->
+//                            isImportSuccess = success
+//                            importStatus = msg
+//                        }
 //                    }
 //                    .padding(12.dp),
 //                contentAlignment = Alignment.Center
@@ -169,7 +173,7 @@ fun HomeScreen(
 //                        Text(
 //                            text = importStatus!!,
 //                            fontSize = 12.sp,
-//                            color = SuccessText
+//                            color = if (isImportSuccess) SuccessText else DangerText
 //                        )
 //                    }
 //                }
