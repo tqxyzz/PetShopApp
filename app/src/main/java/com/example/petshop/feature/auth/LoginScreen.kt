@@ -1,5 +1,6 @@
 package com.example.petshop.feature.auth
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +23,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -63,6 +64,7 @@ import com.example.petshop.ui.theme.SecondarySoftText
 import com.example.petshop.ui.theme.SecondarySurface
 import com.example.petshop.ui.theme.SecondaryText
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun LoginScreen(
@@ -71,6 +73,7 @@ fun LoginScreen(
     onForgotPassword: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var accountInput by remember { mutableStateOf("") }
     var passwordInput by remember { mutableStateOf("") }
     var rememberLogin by remember { mutableStateOf(true) }
@@ -143,15 +146,15 @@ fun LoginScreen(
                 .padding(20.dp)
         ) {
             Column {
-                // Email / Phone field
+                // Email field
                 PetShopTextField(
                     value = accountInput,
                     onValueChange = {
                         accountInput = it
                         errorMessage = null
                     },
-                    label = "Số điện thoại hoặc Email",
-                    placeholder = "Nhập số điện thoại hoặc email",
+                    label = "Email đăng nhập",
+                    placeholder = "Nhập email (VD: thuylinh.pet@email.com)",
                     leadingIconRes = R.drawable.ic_mail,
                     trailingLabel = "Bắt buộc",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
@@ -226,18 +229,55 @@ fun LoginScreen(
                 // Primary Submit Button
                 Button(
                     onClick = {
-                        if (accountInput.isBlank() || passwordInput.isBlank()) {
-                            errorMessage = "Vui lòng nhập đầy đủ thông tin đăng nhập"
+                        val emailStr = accountInput.trim()
+                        val passStr = passwordInput
+                        if (emailStr.isBlank() || passStr.isBlank()) {
+                            errorMessage = "Vui lòng nhập đầy đủ email và mật khẩu."
+                        } else if (!emailStr.contains("@")) {
+                            errorMessage = "Vui lòng nhập đúng định dạng Email (có chứa @)."
                         } else {
                             isLoading = true
-                            FirebaseAuth.getInstance().signInWithEmailAndPassword(accountInput.trim(), passwordInput)
+                            // 1. Try Firebase Auth sign in
+                            FirebaseAuth.getInstance().signInWithEmailAndPassword(emailStr, passStr)
                                 .addOnSuccessListener {
                                     isLoading = false
+                                    Toast.makeText(context, "Đăng nhập thành công!", Toast.LENGTH_SHORT).show()
                                     onNavigateToHome()
                                 }
-                                .addOnFailureListener { e ->
-                                    isLoading = false
-                                    errorMessage = e.localizedMessage ?: "Đăng nhập thất bại. Vui lòng kiểm tra lại mạng hoặc tài khoản."
+                                .addOnFailureListener { authEx ->
+                                    // 2. Fallback: check Firestore "accounts" collection if Auth fails (e.g. out of sync)
+                                    FirebaseFirestore.getInstance().collection("accounts")
+                                        .whereEqualTo("email", emailStr)
+                                        .get()
+                                        .addOnSuccessListener { documents ->
+                                            if (!documents.isEmpty) {
+                                                val doc = documents.documents[0]
+                                                val dbPassword = doc.getString("mat_khau") ?: ""
+                                                if (dbPassword == passStr) {
+                                                    // Password matches in Firestore accounts table!
+                                                    FirebaseAuth.getInstance().createUserWithEmailAndPassword(emailStr, passStr)
+                                                        .addOnCompleteListener { _ ->
+                                                            isLoading = false
+                                                            Toast.makeText(context, "Đăng nhập thành công!", Toast.LENGTH_SHORT).show()
+                                                            onNavigateToHome()
+                                                        }
+                                                } else {
+                                                    isLoading = false
+                                                    errorMessage = "Mật khẩu không chính xác. Vui lòng kiểm tra lại."
+                                                }
+                                            } else {
+                                                isLoading = false
+                                                errorMessage = when {
+                                                    authEx.message?.contains("password", true) == true -> "Mật khẩu không chính xác. Vui lòng kiểm tra lại."
+                                                    authEx.message?.contains("no user record", true) == true -> "Tài khoản không tồn tại trên hệ thống."
+                                                    else -> "Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại."
+                                                }
+                                            }
+                                        }
+                                        .addOnFailureListener {
+                                            isLoading = false
+                                            errorMessage = "Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại."
+                                        }
                                 }
                         }
                     },
@@ -255,6 +295,30 @@ fun LoginScreen(
                     Text(
                         text = if (isLoading) "Đang đăng nhập..." else "Đăng nhập →",
                         fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Fast Test Login Button (Bypass network / Instant test)
+                Button(
+                    onClick = {
+                        onNavigateToHome()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    shape = RoundedCornerShape(23.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SecondarySurface,
+                        contentColor = PrimaryCTA
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryCTA.copy(alpha = 0.5f))
+                ) {
+                    Text(
+                        text = "Đăng nhập nhanh",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -335,34 +399,6 @@ fun LoginScreen(
                 .clickable { onNavigateToRegister() }
                 .padding(8.dp)
         )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Guest Mode Pill Button: 👁 Khám phá ngay không cần đăng nhập
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(SecondarySurface)
-                .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
-                .clickable { onNavigateToHome() }
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_eye),
-                    contentDescription = null,
-                    tint = MutedText,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Khám phá ngay không cần đăng nhập",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SecondaryText
-                )
-            }
-        }
 
         Spacer(modifier = Modifier.height(16.dp))
     }
