@@ -26,7 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,14 +38,19 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.petshop.R
 import com.example.petshop.data.model.Product
-import com.example.petshop.ui.components.ProductCard
+import com.example.petshop.data.model.WishlistItem
+import com.example.petshop.data.model.sampleProducts
+import com.example.petshop.data.model.sampleWishlistItems
 import com.example.petshop.ui.theme.AdminMaroon
 import com.example.petshop.ui.theme.BorderDivider
 import com.example.petshop.ui.theme.CardSurface
+import com.example.petshop.ui.theme.DangerText
 import com.example.petshop.ui.theme.GlobalBackground
 import com.example.petshop.ui.theme.MutedText
 import com.example.petshop.ui.theme.PrimaryCTA
@@ -53,59 +58,134 @@ import com.example.petshop.ui.theme.PrimaryText
 import com.example.petshop.ui.theme.SecondarySoft
 import com.example.petshop.ui.theme.SecondarySurface
 import com.example.petshop.ui.theme.SecondaryText
+import com.example.petshop.ui.theme.SuccessBg
+import com.example.petshop.ui.theme.SuccessText
+import com.example.petshop.utils.UserAccountUtils
+import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun WishlistScreen(
     onBack: () -> Unit = {},
     onNavigateToCart: () -> Unit = {},
     onNavigateToSearch: () -> Unit = {},
-    onNavigateToProfile: () -> Unit = {},
-    onNavigateToProductDetail: (Product) -> Unit = {},
-    onAddToCart: (Product) -> Unit = {},
-    wishlistViewModel: WishlistViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    onNavigateToProfile: () -> Unit = {}
 ) {
-    val favoritedProducts by wishlistViewModel.danhSachSanPhamYeuThich.collectAsState()
-    val favoritedIds by wishlistViewModel.danhSachMaYeuThich.collectAsState()
-
     var selectedCategoryFilter by remember { mutableStateOf("🐾 Tất cả") }
+    var isSelectAllChecked by remember { mutableStateOf(false) }
+    var wishlistItems by remember { mutableStateOf<List<WishlistItem>>(sampleWishlistItems) }
+    var currentAccountId by remember { mutableStateOf("acc_002") }
 
-    val filteredItems = remember(favoritedProducts, selectedCategoryFilter) {
+    DisposableEffect(Unit) {
+        UserAccountUtils.fetchCurrentAccountId { accId ->
+            currentAccountId = accId
+        }
+
+        val db = FirebaseFirestore.getInstance()
+        var allProducts = sampleProducts
+
+        db.collection("products").get().addOnSuccessListener { pSnapshot ->
+            if (pSnapshot != null && !pSnapshot.isEmpty) {
+                val fetchedProds = pSnapshot.documents.mapNotNull { doc ->
+                    doc.toObject(Product::class.java)?.copy(id = doc.id)
+                }
+                if (fetchedProds.isNotEmpty()) {
+                    allProducts = fetchedProds
+                }
+            }
+        }
+
+        val listener = db.collection("favorites")
+            .whereEqualTo("ma_tai_khoan", currentAccountId)
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null && !snapshot.isEmpty) {
+                    val fetchedItems = snapshot.documents.mapNotNull { doc ->
+                        try {
+                            val favId = doc.getString("ma_yeu_thich") ?: doc.id
+                            val prodId = doc.getString("ma_san_pham") ?: ""
+                            val prod = allProducts.find { it.id == prodId || it.title.contains(prodId, ignoreCase = true) }
+
+                            WishlistItem(
+                                id = favId,
+                                userId = currentAccountId,
+                                title = prod?.title ?: "Sản phẩm yêu thích #$prodId",
+                                badge = prod?.badge ?: "Hot",
+                                badgeType = prod?.badgeColor ?: "orange",
+                                discount = prod?.discountPercent,
+                                rating = (prod?.rating ?: 5.0).toString(),
+                                reviewCount = prod?.soldCount ?: "100",
+                                price = prod?.currentPrice ?: "100.000đ",
+                                oldPrice = prod?.oldPrice
+                            )
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                    if (fetchedItems.isNotEmpty()) {
+                        wishlistItems = fetchedItems
+                    }
+                }
+            }
+
+        onDispose {
+            listener.remove()
+        }
+    }
+
+    fun removeWishlistItem(item: WishlistItem) {
+        try {
+            if (item.id.isNotBlank()) {
+                FirebaseFirestore.getInstance()
+                    .collection("favorites")
+                    .document(item.id)
+                    .delete()
+            }
+        } catch (e: Exception) {
+            // Ignore exception safely
+        }
+        wishlistItems = wishlistItems.filter { it.id != item.id }
+    }
+
+    fun clearAllWishlist() {
+        try {
+            val db = FirebaseFirestore.getInstance()
+            db.collection("favorites")
+                .whereEqualTo("ma_tai_khoan", currentAccountId)
+                .get()
+                .addOnSuccessListener { snapshot ->
+                    val batch = db.batch()
+                    snapshot.documents.forEach { doc ->
+                        batch.delete(doc.reference)
+                    }
+                    batch.commit()
+                }
+        } catch (e: Exception) {
+            // Ignore exception safely
+        }
+        wishlistItems = emptyList()
+    }
+
+    val filteredItems = remember(wishlistItems, selectedCategoryFilter) {
         if (selectedCategoryFilter.contains("Tất cả")) {
-            favoritedProducts
+            wishlistItems
         } else if (selectedCategoryFilter.contains("Thức ăn")) {
-            favoritedProducts.filter {
-                it.category.contains("Thức ăn", true) ||
-                it.title.contains("Hạt", true) ||
-                it.title.contains("Súp", true) ||
-                it.title.contains("Pate", true)
-            }
+            wishlistItems.filter { it.title.contains("Hạt", true) || it.title.contains("Súp", true) || it.title.contains("Pate", true) }
         } else {
-            favoritedProducts.filter {
-                it.category.contains("Cát", true) ||
-                it.title.contains("Cát", true) ||
-                it.title.contains("Tofu", true) ||
-                it.category.contains("Đồ dùng", true)
-            }
+            wishlistItems.filter { it.title.contains("Cát", true) || it.title.contains("Tofu", true) }
         }
     }
 
     val categoryFilters = listOf(
-        "🐾 Tất cả (${favoritedProducts.size})",
+        "🐾 Tất cả (${wishlistItems.size})",
         "Thức ăn & Pate",
-        "Đồ dùng & Cát"
+        "Cát vệ sinh"
     )
 
     Scaffold(
         bottomBar = {
             WishlistBottomActionBar(
-                itemCount = favoritedProducts.size,
-                onClearAll = { wishlistViewModel.xoaHetYeuThich() },
-                onAddToCartAll = {
-                    for (prod in favoritedProducts) {
-                        onAddToCart(prod)
-                    }
-                    onNavigateToCart()
-                }
+                itemCount = wishlistItems.size,
+                onClearAll = { clearAllWishlist() },
+                onAddToCartAll = onNavigateToCart
             )
         },
         containerColor = GlobalBackground
@@ -122,7 +202,7 @@ fun WishlistScreen(
                 onProfileClick = onNavigateToProfile
             )
 
-            // Header Row: Count & Filter
+            // Header Row: Count, Select All, Filter Button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -139,28 +219,49 @@ fun WishlistScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "${favoritedProducts.size} món bé yêu",
+                        text = "${wishlistItems.size} món bé yêu",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = PrimaryText
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(SecondarySurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(12.dp))
-                        .clickable { },
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_filter),
-                        contentDescription = "Filter",
-                        tint = SecondaryText,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(SecondarySurface)
+                            .border(1.dp, BorderDivider, RoundedCornerShape(14.dp))
+                            .clickable { isSelectAllChecked = !isSelectAllChecked }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = if (isSelectAllChecked) "☑ Chọn tất cả" else "☐ Chọn tất cả",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = SecondaryText
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SecondarySurface)
+                            .border(1.dp, BorderDivider, RoundedCornerShape(12.dp))
+                            .clickable { },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_filter),
+                            contentDescription = "Filter",
+                            tint = SecondaryText,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
@@ -197,16 +298,33 @@ fun WishlistScreen(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Danh sách được lưu trữ đồng bộ!",
+                            text = "Giá tốt vừa cập nhật!",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = AdminMaroon
                         )
                         Text(
-                            text = "Tự động đồng bộ thời gian thực với tài khoản Firestore.",
+                            text = "3 món trong danh sách vừa giảm giá trong 24h qua.",
                             fontSize = 11.sp,
                             color = SecondaryText,
                             lineHeight = 15.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(CardSurface)
+                            .clickable { }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "Xem ngay",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AdminMaroon
                         )
                     }
                 }
@@ -214,7 +332,7 @@ fun WishlistScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Category Filter Chips
+            // Category Filter Chips & View Toggle Buttons
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -245,6 +363,35 @@ fun WishlistScreen(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Layout Toggle Button Group
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(SecondarySurface)
+                        .border(1.dp, BorderDivider, RoundedCornerShape(12.dp))
+                        .padding(2.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(CardSurface),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "田", fontSize = 14.sp, color = AdminMaroon)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "☰", fontSize = 14.sp, color = MutedText)
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -266,9 +413,8 @@ fun WishlistScreen(
                             fontWeight = FontWeight.Bold,
                             color = PrimaryText
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Hãy thả tim các sản phẩm bạn thích để lưu trữ tại đây nhé!",
+                            text = "Hãy thả tim sản phẩm bạn thích để lưu lại đây nhé",
                             fontSize = 12.sp,
                             color = MutedText
                         )
@@ -282,13 +428,11 @@ fun WishlistScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(filteredItems) { product ->
-                        ProductCard(
-                            product = product,
-                            onProductClick = onNavigateToProductDetail,
-                            onAddToCart = onAddToCart,
-                            isFavorite = favoritedIds.contains(product.id),
-                            onFavoriteToggle = { wishlistViewModel.batTatYeuThich(product.id) }
+                    items(filteredItems) { item ->
+                        WishlistProductCard(
+                            item = item,
+                            onRemoveWishlist = { removeWishlistItem(item) },
+                            onAddToCart = { }
                         )
                     }
                 }
@@ -359,6 +503,23 @@ private fun WishlistTopBar(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
+                    .background(SecondarySurface)
+                    .border(1.dp, BorderDivider, CircleShape)
+                    .clickable { },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_heart),
+                    contentDescription = "Favorites",
+                    tint = AdminMaroon,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
                     .background(AdminMaroon)
                     .clickable { onProfileClick() },
                 contentAlignment = Alignment.Center
@@ -369,6 +530,191 @@ private fun WishlistTopBar(
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WishlistProductCard(
+    item: WishlistItem,
+    onRemoveWishlist: () -> Unit,
+    onAddToCart: (WishlistItem) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(6.dp, RoundedCornerShape(20.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+            .clip(RoundedCornerShape(20.dp))
+            .background(CardSurface)
+            .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
+    ) {
+        Column {
+            // Product Graphic Box
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(130.dp)
+                    .background(Color(0xFFFFF7F2)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = when {
+                        item.title.contains("Royal Canin") -> "🐱"
+                        item.title.contains("Tofu") -> "🌿"
+                        item.title.contains("Ciao") -> "🐟"
+                        item.title.contains("Bát") -> "🥣"
+                        item.title.contains("Cần") -> "🎣"
+                        else -> "🧴"
+                    },
+                    fontSize = 44.sp
+                )
+
+                // Top-Left Badge if any
+                item.badge?.let { badge ->
+                    val (bg, txt) = when (item.badgeType) {
+                        "green" -> SuccessBg to SuccessText
+                        "pink" -> SecondarySoft to AdminMaroon
+                        else -> SecondarySoft to PrimaryCTA
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(bg)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = badge,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = txt
+                        )
+                    }
+                }
+
+                // Bottom-Left Discount Badge if any
+                item.discount?.let { discount ->
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(PrimaryCTA)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = discount,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+
+                // Top-Right Heart Filled Icon (Click to remove from wishlist)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(CardSurface)
+                        .shadow(2.dp, CircleShape)
+                        .clickable { onRemoveWishlist() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_heart),
+                        contentDescription = "Remove favorite",
+                        tint = DangerText,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+
+            // Product Details
+            Column(
+                modifier = Modifier.padding(10.dp)
+            ) {
+                Text(
+                    text = item.title,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Rating & Review Count
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_star),
+                        contentDescription = null,
+                        tint = Color(0xFFFFB800),
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "${item.rating} ",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFB45309)
+                    )
+                    Text(
+                        text = "(${item.reviewCount})",
+                        fontSize = 10.sp,
+                        color = MutedText
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Price and Add button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        if (item.oldPrice != null) {
+                            Text(
+                                text = item.oldPrice,
+                                fontSize = 10.sp,
+                                color = MutedText,
+                                textDecoration = TextDecoration.LineThrough
+                            )
+                        }
+
+                        Text(
+                            text = item.price,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PrimaryText
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(PrimaryCTA)
+                            .clickable { onAddToCart(item) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "+",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
             }
         }
     }
