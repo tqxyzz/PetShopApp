@@ -31,7 +31,7 @@ import com.example.petshop.feature.checkout.ShippingAddressScreen
 import com.example.petshop.feature.flashsale.FlashSaleScreen
 import com.example.petshop.feature.home.HomeScreen
 import com.example.petshop.feature.onboarding.OnboardingScreen
-import com.example.petshop.feature.order.OrderListScreen
+import com.example.petshop.feature.product.DetailSheetAction
 import com.example.petshop.feature.product.ProductDetailScreen
 import com.example.petshop.feature.cart.CartViewModel
 import com.example.petshop.feature.checkout.CheckoutViewModel
@@ -45,6 +45,8 @@ import com.example.petshop.feature.wishlist.WishlistScreen
 import com.example.petshop.feature.profile.CaNhanScreen
 import com.example.petshop.feature.profile.ChinhSuaHoSoScreen
 import com.example.petshop.feature.profile.SoDiaChiScreen
+import com.example.petshop.ui.components.QuickAddVariantBottomSheet
+import com.example.petshop.data.model.Product
 import com.example.petshop.feature.profile.DoiMatKhauScreen
 import com.example.petshop.feature.profile.ChiTietBossScreen
 import com.example.petshop.feature.profile.ChinhSuaBossScreen
@@ -73,7 +75,6 @@ sealed class AppScreen {
     object Brand : AppScreen()
     object Category : AppScreen()
     object CategoryProductList : AppScreen()
-    object OrderList : AppScreen()
     object Wishlist : AppScreen()
     object AiHub : AppScreen()
     object AiChat : AppScreen()
@@ -116,9 +117,11 @@ class MainActivity : ComponentActivity() {
                 var showForgotPasswordDialog by remember { mutableStateOf(false) }
                 var activeCategoryTitle by remember { mutableStateOf("Đồ Dùng & Thức Ăn Cho Chó") }
                 var activeSearchQuery by remember { mutableStateOf("hạt cho chó") }
-                var selectedProduct by remember { mutableStateOf<com.example.petshop.data.model.Product?>(null) }
+                var selectedProduct by remember { mutableStateOf<Product?>(null) }
+                var quickAddProduct by remember { mutableStateOf<Product?>(null) }
                 var categoryProductListOrigin by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
                 var productDetailOrigin by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
+                var productDetailInitialAction by remember { mutableStateOf(DetailSheetAction.NONE) }
                 val cartViewModel: CartViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
                 val checkoutViewModel: CheckoutViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
                 val wishlistViewModel: WishlistViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
@@ -179,6 +182,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             is AppScreen.Home -> {
+                                val context = androidx.compose.ui.platform.LocalContext.current
                                 HomeScreen(
                                     onNavigateToFlashSale = {
                                         currentScreen = AppScreen.FlashSale
@@ -194,9 +198,6 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onNavigateToAssistant = {
                                         currentScreen = AppScreen.AiHub
-                                    },
-                                    onNavigateToOrder = {
-                                        currentScreen = AppScreen.OrderList
                                     },
                                     onNavigateToWishlist = {
                                         currentScreen = AppScreen.Wishlist
@@ -278,6 +279,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             is AppScreen.CategoryProductList -> {
+                                val context = androidx.compose.ui.platform.LocalContext.current
                                 CategoryProductListScreen(
                                     categoryTitle = activeCategoryTitle,
                                     onBack = {
@@ -290,22 +292,9 @@ class MainActivity : ComponentActivity() {
                                         selectedProduct = prod
                                         productDetailOrigin = AppScreen.CategoryProductList
                                         currentScreen = AppScreen.ProductDetail
-                                    }
-                                )
-                            }
-                            is AppScreen.OrderList -> {
-                                OrderListScreen(
-                                    onNavigateToHome = {
-                                        currentScreen = AppScreen.Home
                                     },
-                                    onNavigateToCategory = {
-                                        currentScreen = AppScreen.Category
-                                    },
-                                    onNavigateToAssistant = {
-                                        currentScreen = AppScreen.AiHub
-                                    },
-                                    onBack = {
-                                        currentScreen = AppScreen.Home
+                                    onAddToCart = { prod ->
+                                        quickAddProduct = prod
                                     }
                                 )
                             }
@@ -398,17 +387,18 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToCart = {
                                         checkAuthAndProceed { currentScreen = AppScreen.Cart }
                                     },
-                                    onAddToCart = { prod ->
+                                    onAddToCart = { prod, qty, variant ->
                                         checkAuthAndProceed {
-                                            cartViewModel.addToCart(prod)
+                                            cartViewModel.addToCart(prod, qty, variant)
                                         }
                                     },
                                     onBuyNow = {
                                         checkAuthAndProceed {
                                             if (selectedProduct != null) {
                                                 cartViewModel.addToCart(selectedProduct!!)
+                                                checkoutViewModel.setDirectBuyNow(selectedProduct!!)
                                             }
-                                            currentScreen = AppScreen.Cart
+                                            currentScreen = AppScreen.ShippingAddress
                                         }
                                     }
                                 )
@@ -649,6 +639,21 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             }
+                        }
+
+                        if (quickAddProduct != null) {
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            QuickAddVariantBottomSheet(
+                                product = quickAddProduct!!,
+                                onDismiss = { quickAddProduct = null },
+                                onConfirm = { prod, qty, variant ->
+                                    checkAuthAndProceed {
+                                        cartViewModel.addToCart(prod, qty, variant)
+                                        quickAddProduct = null
+                                        android.widget.Toast.makeText(ctx, "✅ Đã thêm '${prod.title}' vào giỏ hàng", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            )
                         }
 
                         if (showForgotPasswordDialog) {

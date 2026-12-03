@@ -50,6 +50,8 @@ import com.example.petshop.feature.ai.GeminiAiService
 import com.example.petshop.ui.components.ProductCard
 import com.example.petshop.ui.theme.AdminMaroon
 import com.example.petshop.ui.theme.BorderDivider
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import com.example.petshop.ui.theme.CardSurface
 import com.example.petshop.ui.theme.DangerText
 import com.example.petshop.ui.theme.GlobalBackground
@@ -73,7 +75,8 @@ fun ImageSearchResultScreen(
     onNavigateToCart: () -> Unit = {},
     onProductClick: (Product) -> Unit = {},
     onAddToCart: (Product) -> Unit = {},
-    viewModel: SearchViewModel = viewModel()
+    viewModel: SearchViewModel = viewModel(),
+    visualViewModel: VisualSearchViewModel = viewModel()
 ) {
     var selectedFilterIndex by remember { mutableStateOf(1) }
     val capturedBitmap = CameraScanImageHolder.capturedBitmap

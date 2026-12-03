@@ -43,10 +43,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,13 +82,22 @@ import com.example.petshop.ui.theme.SuccessBg
 import com.example.petshop.ui.theme.SuccessText
 import java.io.File
 
+fun imageProxyToBitmap(imageProxy: ImageProxy): Bitmap {
+    val planeProxy = imageProxy.planes[0]
+    val buffer = planeProxy.buffer
+    val bytes = ByteArray(buffer.remaining())
+    buffer.get(bytes)
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+}
+
 @Composable
 fun CameraScanScreen(
     onBack: () -> Unit = {},
     onClose: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
-    onCapture: () -> Unit = {}
+    onCapture: () -> Unit = {},
+    viewModel: VisualSearchViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -289,7 +300,7 @@ fun CameraScanScreen(
                 }
             }
 
-            // MAIN CAMERA VIEWFINDER CONTAINER
+            // MAIN CAMERA VIEWFINDER CONTAINER (CameraX Integration)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -605,7 +616,10 @@ fun CameraScanScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(if (isSelected) PrimaryCTA else SecondarySoft)
-                            .clickable { selectedCategoryIndex = index }
+                            .clickable {
+                                selectedCategoryIndex = index
+                                viewModel.selectedCategoryFilter = title
+                            }
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                     ) {
                         Text(
@@ -673,12 +687,19 @@ fun CameraScanScreen(
                             .background(PrimaryCTA),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_paw),
-                            contentDescription = "Chụp ảnh quét",
-                            tint = Color.White,
-                            modifier = Modifier.size(32.dp)
-                        )
+                        if (viewModel.isAnalyzing) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_paw),
+                                contentDescription = "Chụp ảnh quét",
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
                     }
                 }
 
