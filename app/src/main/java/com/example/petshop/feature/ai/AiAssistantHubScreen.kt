@@ -94,12 +94,11 @@ fun AiAssistantHubScreen(
             PetShopBottomNavBar(
                 selectedTab = HomeTab.Assistant,
                 onTabSelected = { tab ->
-                    if (tab is HomeTab.Home) {
-                        onNavigateToHome()
-                    } else if (tab is HomeTab.Category) {
-                        onNavigateToCategory()
-                    } else if (tab is HomeTab.Profile) {
-                        onNavigateToProfile()
+                    when (tab) {
+                        is HomeTab.Home -> onNavigateToHome()
+                        is HomeTab.Category -> onNavigateToCategory()
+                        is HomeTab.Assistant -> { /* Already on Assistant */ }
+                        is HomeTab.Profile -> onNavigateToProfile()
                     }
                 }
             )

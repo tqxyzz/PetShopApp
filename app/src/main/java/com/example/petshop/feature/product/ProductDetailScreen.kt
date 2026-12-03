@@ -79,14 +79,14 @@ fun calculateVariantPrices(basePriceStr: String): Triple<String, String, String>
 @Composable
 fun ProductDetailScreen(
     product: Product? = null,
-    isFavorite: Boolean = false,
-    onFavoriteToggle: (() -> Unit)? = null,
+    initialSheetAction: DetailSheetAction = DetailSheetAction.NONE,
     onBack: () -> Unit = {},
     onNavigateToCart: () -> Unit = {},
     onAddToCart: (Product, Int, String) -> Unit = { _, _, _ -> },
     onBuyNow: () -> Unit = {}
 ) {
     var selectedWeightIndex by remember { mutableStateOf(1) } // 1: Túi 2kg
+    var isFavorite by remember { mutableStateOf(false) }
 
     var activeSheetAction by remember { mutableStateOf(initialSheetAction) }
     var sheetQuantity by remember { mutableStateOf(1) }
@@ -260,7 +260,7 @@ fun ProductDetailScreen(
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(SecondarySurface)
-                            .clickable { onFavoriteToggle?.invoke() },
+                            .clickable { isFavorite = !isFavorite },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
