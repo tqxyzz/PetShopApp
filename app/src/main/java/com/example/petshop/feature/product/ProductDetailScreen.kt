@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.petshop.R
 import com.example.petshop.data.model.Product
+import com.example.petshop.feature.cart.CartViewModel
 import com.example.petshop.ui.theme.AdminMaroon
 import com.example.petshop.ui.theme.BorderDivider
 import com.example.petshop.ui.theme.CardSurface
@@ -63,20 +64,31 @@ import com.example.petshop.ui.theme.SuccessText
 
 enum class DetailSheetAction { NONE, ADD_TO_CART, BUY_NOW }
 
+fun calculateVariantPrices(basePriceStr: String): Triple<String, String, String> {
+    val baseInt = CartViewModel.parsePrice(basePriceStr)
+    if (baseInt <= 0) return Triple("115.000đ", basePriceStr, "1.650.000đ")
+
+    val price400g = (baseInt * 0.45).toInt().let { CartViewModel.formatPrice(it) }
+    val price2kg = basePriceStr
+    val price10kg = (baseInt * 4.2).toInt().let { CartViewModel.formatPrice(it) }
+
+    return Triple(price400g, price2kg, price10kg)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductDetailScreen(
     product: Product? = null,
+    initialSheetAction: DetailSheetAction = DetailSheetAction.NONE,
     onBack: () -> Unit = {},
     onNavigateToCart: () -> Unit = {},
-    onAddToCart: (Product) -> Unit = {},
+    onAddToCart: (Product, Int, String) -> Unit = { _, _, _ -> },
     onBuyNow: () -> Unit = {}
 ) {
     var selectedWeightIndex by remember { mutableStateOf(1) } // 1: Túi 2kg
     var isFavorite by remember { mutableStateOf(false) }
 
-    // Bottom Sheet Action State
-    var activeSheetAction by remember { mutableStateOf(DetailSheetAction.NONE) }
+    var activeSheetAction by remember { mutableStateOf(initialSheetAction) }
     var sheetQuantity by remember { mutableStateOf(1) }
     var sheetSelectedVariantIndex by remember { mutableStateOf(1) }
 
@@ -92,9 +104,13 @@ fun ProductDetailScreen(
     val badgeText = product?.badge ?: "Bán chạy #1"
     val imageUrl = product?.imageUrl ?: ""
 
+    val (price400g, price2kg, price10kg) = remember(currentPriceText) {
+        calculateVariantPrices(currentPriceText)
+    }
+    val variantPrices = listOf(price400g, price2kg, price10kg)
+
     Scaffold(
         bottomBar = {
-            // Fixed Bottom Action Bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -106,7 +122,6 @@ fun ProductDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Consultation button
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
@@ -128,7 +143,6 @@ fun ProductDetailScreen(
                         )
                     }
 
-                    // Add to Cart button (Triggers BottomSheet)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
@@ -152,7 +166,6 @@ fun ProductDetailScreen(
                         )
                     }
 
-                    // Primary Buy Now Button (Triggers BottomSheet)
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -199,7 +212,6 @@ fun ProductDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Back Button
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -226,7 +238,6 @@ fun ProductDetailScreen(
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Share
                     Box(
                         modifier = Modifier
                             .size(36.dp)
@@ -244,7 +255,6 @@ fun ProductDetailScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    // Favorite
                     Box(
                         modifier = Modifier
                             .size(36.dp)
@@ -263,7 +273,6 @@ fun ProductDetailScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    // Cart Icon with Badge
                     Box(contentAlignment = Alignment.TopEnd) {
                         Box(
                             modifier = Modifier
@@ -315,7 +324,6 @@ fun ProductDetailScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    // Product Graphic Fallback
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = if (product?.petType == "dog") "🐶🥣" else "🐱🥣",
@@ -331,7 +339,6 @@ fun ProductDetailScreen(
                     }
                 }
 
-                // Top Left Badges
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -367,48 +374,6 @@ fun ProductDetailScreen(
                         )
                     }
                 }
-
-                // Bottom Overlay Bar (Video clip & indicator)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color.White.copy(alpha = 0.9f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = "▶", fontSize = 10.sp, color = PrimaryCTA)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Xem clip Boss ăn thử",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryText
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black.copy(alpha = 0.5f))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "1/6",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                }
             }
 
             // Flash Deal Banner
@@ -438,28 +403,6 @@ fun ProductDetailScreen(
                             color = Color.White
                         )
                     }
-
-                    // Timer Box
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Kết thúc sau ",
-                            fontSize = 11.sp,
-                            color = Color.White
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color.White)
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "04 : 28 : 15",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryCTA
-                            )
-                        }
-                    }
                 }
             }
 
@@ -470,7 +413,6 @@ fun ProductDetailScreen(
                     .background(CardSurface)
                     .padding(16.dp)
             ) {
-                // Price Row
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = currentPriceText,
@@ -507,7 +449,6 @@ fun ProductDetailScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Hot Badge Tag
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
@@ -524,7 +465,6 @@ fun ProductDetailScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Title
                 Text(
                     text = titleText,
                     fontSize = 16.sp,
@@ -535,7 +475,6 @@ fun ProductDetailScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Rating & Stats
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "$ratingVal ⭐⭐⭐⭐⭐ (2.1k đánh giá)",
@@ -543,19 +482,13 @@ fun ProductDetailScreen(
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFFB45309)
                     )
-                    Text(text = " • Đã bán $soldCountText • ", fontSize = 12.sp, color = MutedText)
-                    Text(
-                        text = "❤ 1.8k Sen thích",
-                        fontSize = 12.sp,
-                        color = DangerText,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Text(text = " • Đã bán $soldCountText", fontSize = 12.sp, color = MutedText)
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Weight Variant Selector Section
+            // Weight Variant Selector Section (Dynamic Prices for 3 Variants)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -582,24 +515,18 @@ fun ProductDetailScreen(
                             color = PrimaryText
                         )
                     }
-                    Text(
-                        text = "Bảng khẩu phần >",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SecondarySoftText
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // 3 Options
+                // 3 Options with Calculated Prices
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     VariantCard(
                         title = "Túi 400g",
-                        price = "115.000đ",
+                        price = price400g,
                         isSelected = selectedWeightIndex == 0,
                         modifier = Modifier.weight(1f),
                         onClick = {
@@ -609,7 +536,7 @@ fun ProductDetailScreen(
                     )
                     VariantCard(
                         title = "✓ Tiêu chuẩn",
-                        price = currentPriceText,
+                        price = price2kg,
                         badge = "Tiết kiệm 20%",
                         isSelected = selectedWeightIndex == 1,
                         modifier = Modifier.weight(1.2f),
@@ -620,7 +547,7 @@ fun ProductDetailScreen(
                     )
                     VariantCard(
                         title = "Bao Lớn",
-                        price = "1.650.000đ",
+                        price = price10kg,
                         isSelected = selectedWeightIndex == 2,
                         modifier = Modifier.weight(1f),
                         onClick = {
@@ -628,78 +555,6 @@ fun ProductDetailScreen(
                             sheetSelectedVariantIndex = 2
                         }
                     )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Vouchers & Offers Section
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(CardSurface)
-                    .padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_ticket),
-                            contentDescription = null,
-                            tint = PrimaryCTA,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Ưu đãi & Voucher của Sen",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
-                    }
-                    Text(
-                        text = "3 mã khả dụng",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryCTA
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFFFF1EA))
-                            .border(1.dp, BorderDivider, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "🎟 Giảm 30k đơn 300k",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AdminMaroon
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFFFF1EA))
-                            .border(1.dp, BorderDivider, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "🚚 Freeship Extra",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AdminMaroon
-                        )
-                    }
                 }
             }
 
@@ -719,7 +574,6 @@ fun ProductDetailScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 12.dp)
                 ) {
-                    // Header Product Info Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -747,8 +601,9 @@ fun ProductDetailScreen(
                         Spacer(modifier = Modifier.width(14.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
+                            // Dynamic price according to selected variant in sheet
                             Text(
-                                text = currentPriceText,
+                                text = variantPrices[sheetSelectedVariantIndex],
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = PrimaryCTA
@@ -784,7 +639,6 @@ fun ProductDetailScreen(
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BorderDivider))
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Variant Options Section
                     Text(
                         text = "Chọn phân loại / Quy cách:",
                         fontSize = 14.sp,
@@ -817,20 +671,27 @@ fun ProductDetailScreen(
                                     .padding(vertical = 10.dp, horizontal = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = title,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) AdminMaroon else SecondaryText,
-                                    textAlign = TextAlign.Center
-                                )
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = title,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) AdminMaroon else SecondaryText,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = variantPrices[idx],
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DangerText
+                                    )
+                                }
                             }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    // Quantity Stepper Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -883,7 +744,6 @@ fun ProductDetailScreen(
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Bottom Sheet Action Confirm Button
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -893,11 +753,18 @@ fun ProductDetailScreen(
                             .clickable {
                                 val isBuyNow = activeSheetAction == DetailSheetAction.BUY_NOW
                                 activeSheetAction = DetailSheetAction.NONE
+                                val selectedVariantName = variantOptions[sheetSelectedVariantIndex]
+                                val selectedVariantPrice = variantPrices[sheetSelectedVariantIndex]
+                                val customizedProduct = product?.copy(currentPrice = selectedVariantPrice) ?: product
+
                                 if (isBuyNow) {
+                                    if (customizedProduct != null) {
+                                        onAddToCart(customizedProduct, sheetQuantity, selectedVariantName)
+                                    }
                                     onBuyNow()
                                 } else {
-                                    if (product != null) {
-                                        onAddToCart(product)
+                                    if (customizedProduct != null) {
+                                        onAddToCart(customizedProduct, sheetQuantity, selectedVariantName)
                                     }
                                     onNavigateToCart()
                                 }

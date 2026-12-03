@@ -93,11 +93,11 @@ fun HomeScreen(
     onNavigateToBrand: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAssistant: () -> Unit = {},
-    onNavigateToOrder: () -> Unit = {},
     onNavigateToWishlist: () -> Unit = {},
     onNavigateToSearchHistory: () -> Unit = {},
     onNavigateToCameraScan: () -> Unit = {},
     onNavigateToCategoryProductList: (String) -> Unit = {},
+    onAddToCart: (Product) -> Unit = {},
     viewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 ) {
     var selectedTab by remember { mutableStateOf<HomeTab>(HomeTab.Home) }
@@ -136,7 +136,7 @@ fun HomeScreen(
             HomeTopHeaderBar(
                 onNavigateToCart = onNavigateToCart,
                 onNavigateToWishlist = onNavigateToWishlist,
-                onNavigateToOrder = onNavigateToOrder
+                onNavigateToProfile = onNavigateToProfile
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -276,10 +276,21 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 9. 2-Column Product Grid
+            // 9. 2-Column Product Grid (Dynamically filtered by Cat 🐱 / Dog 🐶)
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                val filteredProducts = allProducts.filter { it.petType == selectedPetTab || selectedPetTab == "cat" }
-                val chunkedProducts = filteredProducts.chunked(2)
+                val filteredProducts = allProducts.filter { product ->
+                    when (selectedPetTab) {
+                        "cat" -> product.petType.equals("cat", ignoreCase = true) || product.title.contains("Mèo", ignoreCase = true) || product.category.contains("Mèo", ignoreCase = true)
+                        "dog" -> product.petType.equals("dog", ignoreCase = true) || product.title.contains("Chó", ignoreCase = true) || product.title.contains("Cún", ignoreCase = true) || product.category.contains("Chó", ignoreCase = true)
+                        else -> true
+                    }
+                }
+                val displayProducts = if (filteredProducts.isNotEmpty()) filteredProducts else {
+                    sampleProducts.filter { p ->
+                        if (selectedPetTab == "cat") p.petType == "cat" else p.petType == "dog"
+                    }
+                }
+                val chunkedProducts = displayProducts.chunked(2)
 
                 chunkedProducts.forEach { rowProducts ->
                     Row(
@@ -292,7 +303,7 @@ fun HomeScreen(
                             ProductCard(
                                 product = product,
                                 onProductClick = onNavigateToProductDetail,
-                                onAddToCart = { prod -> onNavigateToProductDetail(prod) },
+                                onAddToCart = onAddToCart,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -357,7 +368,7 @@ fun HomeScreen(
 fun HomeTopHeaderBar(
     onNavigateToCart: () -> Unit = {},
     onNavigateToWishlist: () -> Unit = {},
-    onNavigateToOrder: () -> Unit = {}
+    onNavigateToProfile: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -424,23 +435,6 @@ fun HomeTopHeaderBar(
                 )
             }
 
-            // Order List Icon
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(SecondarySurface)
-                    .clickable { onNavigateToOrder() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_ticket),
-                    contentDescription = "Orders",
-                    tint = PrimaryText,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-
             // Cart with Badge
             Box(
                 modifier = Modifier
@@ -481,12 +475,13 @@ fun HomeTopHeaderBar(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(AdminMaroon),
+                    .background(AdminMaroon)
+                    .clickable { onNavigateToProfile() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_person),
-                    contentDescription = null,
+                    contentDescription = "Tài khoản",
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )
