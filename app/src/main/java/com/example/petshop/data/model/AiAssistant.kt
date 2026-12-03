@@ -1,5 +1,7 @@
 package com.example.petshop.data.model
 
+import android.graphics.Bitmap
+
 data class AiTool(
     val id: String,
     val title: String,
@@ -33,7 +35,8 @@ data class ChatMessage(
     val timestamp: String,
     val recommendedProducts: List<RecommendedProduct>? = null,
     val footerNote: String? = null,
-    val isFromGemini: Boolean = false
+    val isFromGemini: Boolean = false,
+    val attachedImageBitmap: Bitmap? = null
 )
 
 val sampleAiTools = listOf(
