@@ -1,15 +1,5 @@
 package com.example.petshop.feature.ai
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.ImageDecoder
-import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,9 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,9 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +51,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.example.petshop.R
 import com.example.petshop.data.model.ChatMessage
 import com.example.petshop.data.model.RecommendedProduct
@@ -74,6 +58,7 @@ import com.example.petshop.data.model.sampleChatMessages
 import com.example.petshop.ui.theme.AdminMaroon
 import com.example.petshop.ui.theme.BorderDivider
 import com.example.petshop.ui.theme.CardSurface
+import com.example.petshop.ui.theme.DangerText
 import com.example.petshop.ui.theme.GlobalBackground
 import com.example.petshop.ui.theme.IconPrimaryBg
 import com.example.petshop.ui.theme.IconPrimaryTint
@@ -94,62 +79,18 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AiChatScreen(
     onBack: () -> Unit = {},
     onNavigateToProductDetail: (String) -> Unit = {},
     onAddToCart: (String) -> Unit = {}
 ) {
-    val context = LocalContext.current
     var inputText by remember { mutableStateOf("") }
     val messages = remember { mutableStateListOf(*sampleChatMessages.toTypedArray()) }
     val coroutineScope = rememberCoroutineScope()
     var isBotLoading by remember { mutableStateOf(false) }
     var currentAccountId by remember { mutableStateOf("acc_002") }
     val listState = rememberLazyListState()
-
-    var selectedImageBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var showImagePickerBottomSheet by remember { mutableStateOf(false) }
-
-    // Launchers for image picking
-    val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        showImagePickerBottomSheet = false
-        if (uri != null) {
-            val bitmap = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri))
-                } else {
-                    @Suppress("DEPRECATION")
-                    MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-                }
-            } catch (e: Exception) {
-                null
-            }
-            if (bitmap != null) {
-                selectedImageBitmap = bitmap
-            }
-        }
-    }
-
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicturePreview()
-    ) { bitmap: Bitmap? ->
-        showImagePickerBottomSheet = false
-        if (bitmap != null) {
-            selectedImageBitmap = bitmap
-        }
-    }
-
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            cameraLauncher.launch(null)
-        }
-    }
 
     LaunchedEffect(Unit) {
         GeminiAiService.fetchStoreProducts()
@@ -201,23 +142,17 @@ fun AiChatScreen(
 
     fun handleSend(queryText: String) {
         val cleanQuery = queryText.trim()
-        val currentBitmap = selectedImageBitmap
-
-        if (cleanQuery.isBlank() && currentBitmap == null) return
-        if (isBotLoading) return
+        if (cleanQuery.isBlank() || isBotLoading) return
 
         val currentTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         val currentDateStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-
-        val userMsgText = if (cleanQuery.isNotBlank()) cleanQuery else "📷 [Đã đính kèm 1 hình ảnh]"
 
         messages.add(
             ChatMessage(
                 id = "msg_${System.currentTimeMillis()}",
                 sender = "user",
-                text = userMsgText,
-                timestamp = currentTime,
-                attachedImageBitmap = currentBitmap
+                text = cleanQuery,
+                timestamp = currentTime
             )
         )
 
@@ -226,7 +161,7 @@ fun AiChatScreen(
                 "ma_phien_tro_chuyen" to "session_${System.currentTimeMillis()}",
                 "ma_tai_khoan" to currentAccountId,
                 "loai_nguoi_gui" to "Khách hàng",
-                "noi_dung" to userMsgText,
+                "noi_dung" to cleanQuery,
                 "ngay_tro_chuyen" to currentDateStr,
                 "trang_thai" to "Đang hoạt động",
                 "timestamp" to System.currentTimeMillis()
@@ -237,7 +172,6 @@ fun AiChatScreen(
         }
 
         inputText = ""
-        selectedImageBitmap = null
         isBotLoading = true
 
         val loadingId = "loading_${System.currentTimeMillis()}"
@@ -245,51 +179,18 @@ fun AiChatScreen(
             ChatMessage(
                 id = loadingId,
                 sender = "bot",
-                text = "Avocado PetBot đang phân tích hình ảnh & suy nghĩ...",
+                text = "Avocado PetBot đang suy nghĩ...",
                 timestamp = currentTime
             )
         )
 
         coroutineScope.launch {
-            val responseMsg: ChatMessage
-            if (currentBitmap != null) {
-                val promptForAi = if (cleanQuery.isNotBlank()) {
-                    cleanQuery
-                } else {
-                    "Hãy nhận diện thú cưng hoặc sản phẩm trong ảnh này, tư vấn ngắn gọn và gợi ý sản phẩm phù hợp nhất trong cửa hàng."
-                }
-                val (replyText, matchedProducts) = GeminiAiService.analyzeImageWithStoreProducts(currentBitmap, promptForAi)
-
-                val recommended = matchedProducts.take(2).map { p ->
-                    RecommendedProduct(
-                        id = p.id,
-                        badge = p.discountPercent ?: p.badge,
-                        brandTag = if (p.brand.isNotEmpty()) "🛡 ${p.brand}" else "🏠 Chính hãng",
-                        title = p.title,
-                        subtitle = "Sản phẩm phù hợp với bé cưng",
-                        price = p.currentPrice,
-                        oldPrice = p.oldPrice,
-                        discount = p.discountPercent
-                    )
-                }
-
-                responseMsg = ChatMessage(
-                    id = "msg_${System.currentTimeMillis()}",
-                    sender = "bot",
-                    text = replyText,
-                    timestamp = currentTime,
-                    recommendedProducts = recommended.ifEmpty { null },
-                    footerNote = "< Gợi ý tự động từ Gemini AI Lens & Avocado PetShop",
-                    isFromGemini = true
-                )
-            } else {
-                responseMsg = GeminiAiService.sendMessage(cleanQuery)
-            }
-
+            val responseMsg = GeminiAiService.sendMessage(cleanQuery)
             messages.removeAll { it.id == loadingId }
             messages.add(responseMsg)
             isBotLoading = false
 
+            // Chỉ lưu lên Firestore khi câu trả lời đến từ Gemini AI thành công
             if (responseMsg.isFromGemini) {
                 try {
                     val botChatMap = hashMapOf(
@@ -324,10 +225,7 @@ fun AiChatScreen(
             ) {
                 ChatBottomInputBar(
                     inputText = inputText,
-                    selectedImageBitmap = selectedImageBitmap,
                     onInputChange = { inputText = it },
-                    onClearImage = { selectedImageBitmap = null },
-                    onOpenImagePicker = { showImagePickerBottomSheet = true },
                     onSend = { handleSend(inputText) }
                 )
             }
@@ -530,86 +428,6 @@ fun AiChatScreen(
             }
         }
     }
-
-    // ModalBottomSheet for selecting image
-    if (showImagePickerBottomSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showImagePickerBottomSheet = false },
-            containerColor = CardSurface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
-            ) {
-                Text(
-                    text = "Tải hình ảnh gửi cho Gemini AI",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    // Gallery option
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable { galleryLauncher.launch("image/*") }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(SecondarySurface),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_gallery),
-                                contentDescription = "Thư viện",
-                                tint = PrimaryCTA,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(text = "Thư viện ảnh", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
-                    }
-
-                    // Camera option
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable {
-                            val hasPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                            if (hasPerm) {
-                                cameraLauncher.launch(null)
-                            } else {
-                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                            }
-                        }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(SecondarySurface),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_camera),
-                                contentDescription = "Máy ảnh",
-                                tint = PrimaryCTA,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(text = "Chụp máy ảnh", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
-                    }
-                }
-                Spacer(modifier = Modifier.height(28.dp))
-            }
-        }
-    }
 }
 
 @Composable
@@ -777,19 +595,6 @@ private fun ChatBubbleItem(
                     .padding(14.dp)
             ) {
                 Column {
-                    // Display attached image if present
-                    message.attachedImageBitmap?.let { bitmap ->
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = "Ảnh đính kèm",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(160.dp, 160.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-
                     Text(
                         text = message.text,
                         fontSize = 13.sp,
@@ -1003,10 +808,7 @@ private fun ChatProductCard(
 @Composable
 private fun ChatBottomInputBar(
     inputText: String,
-    selectedImageBitmap: Bitmap?,
     onInputChange: (String) -> Unit,
-    onClearImage: () -> Unit,
-    onOpenImagePicker: () -> Unit,
     onSend: () -> Unit
 ) {
     Box(
@@ -1018,146 +820,97 @@ private fun ChatBottomInputBar(
             .border(1.dp, BorderDivider, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Column {
-            // Selected Image Preview Thumbnail
-            if (selectedImageBitmap != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, PrimaryCTA, RoundedCornerShape(12.dp))
-                    ) {
-                        Image(
-                            bitmap = selectedImageBitmap.asImageBitmap(),
-                            contentDescription = "Ảnh đính kèm",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(20.dp)
-                                .align(Alignment.TopEnd)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.6f))
-                                .clickable { onClearImage() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "✕",
-                                fontSize = 11.sp,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "Đã chọn 1 hình ảnh để gửi cho AI",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = SecondaryText
-                    )
-                }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(SecondarySurface)
+                    .clickable { },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "🖼", fontSize = 16.sp)
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Spacer(modifier = Modifier.width(6.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(SecondarySurface)
+                    .clickable { },
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(SecondarySurface)
-                        .clickable { onOpenImagePicker() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = "🖼", fontSize = 16.sp)
-                }
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_mic),
+                    contentDescription = "Mic",
+                    tint = SecondaryText,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
 
-                Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(SecondarySurface)
-                        .clickable { },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_mic),
-                        contentDescription = "Mic",
-                        tint = SecondaryText,
-                        modifier = Modifier.size(18.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(SecondarySurface)
+                    .border(1.dp, BorderDivider, RoundedCornerShape(22.dp))
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (inputText.isEmpty()) {
+                    Text(
+                        text = "Nhập câu hỏi cho PetBot...",
+                        fontSize = 13.sp,
+                        color = PlaceholderText
                     )
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                BasicTextField(
+                    value = inputText,
+                    onValueChange = onInputChange,
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = PrimaryText
+                    ),
+                    cursorBrush = SolidColor(PrimaryText),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Text,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Send
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onSend = { onSend() }
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(SecondarySurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(22.dp))
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    if (inputText.isEmpty()) {
-                        Text(
-                            text = if (selectedImageBitmap != null) "Nhập ghi chú cho ảnh (không bắt buộc)..." else "Nhập câu hỏi cho PetBot...",
-                            fontSize = 13.sp,
-                            color = PlaceholderText
-                        )
-                    }
+            Spacer(modifier = Modifier.width(8.dp))
 
-                    BasicTextField(
-                        value = inputText,
-                        onValueChange = onInputChange,
-                        singleLine = true,
-                        textStyle = TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = PrimaryText
-                        ),
-                        cursorBrush = SolidColor(PrimaryText),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Text,
-                            autoCorrectEnabled = false,
-                            imeAction = ImeAction.Send
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onSend = { onSend() }
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(PrimaryCTA)
-                        .clickable { onSend() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_send),
-                        contentDescription = "Send",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(PrimaryCTA)
+                    .clickable { onSend() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_send),
+                    contentDescription = "Send",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

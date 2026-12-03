@@ -98,6 +98,8 @@ fun HomeScreen(
     onNavigateToSearchHistory: () -> Unit = {},
     onNavigateToCameraScan: () -> Unit = {},
     onNavigateToCategoryProductList: (String) -> Unit = {},
+    danhSachMaYeuThich: Set<String> = emptySet(),
+    onFavoriteToggle: (Product) -> Unit = {},
     viewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 ) {
     var selectedTab by remember { mutableStateOf<HomeTab>(HomeTab.Home) }
@@ -292,7 +294,9 @@ fun HomeScreen(
                             ProductCard(
                                 product = product,
                                 onProductClick = onNavigateToProductDetail,
-                                onAddToCart = { prod -> onNavigateToProductDetail(prod) },
+                                onAddToCart = {},
+                                isFavorite = danhSachMaYeuThich.contains(product.id),
+                                onFavoriteToggle = onFavoriteToggle,
                                 modifier = Modifier.weight(1f)
                             )
                         }

@@ -1,7 +1,5 @@
 package com.example.petshop.feature.ai
 
-import android.graphics.Bitmap
-import android.util.Base64
 import android.util.Log
 import com.example.petshop.BuildConfig
 import com.example.petshop.data.model.ChatMessage
@@ -14,7 +12,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
-import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
@@ -30,181 +27,30 @@ object GeminiAiService {
     private var cachedModelName: String? = null
 
     /**
-     * Tải danh sách sản phẩm cửa hàng từ Firestore (Bọc try-catch từng document riêng lẻ)
+     * Tải danh sách sản phẩm cửa hàng từ Firestore
      */
     suspend fun fetchStoreProducts(): List<Product> = withContext(Dispatchers.IO) {
         if (cachedProducts.isNotEmpty()) {
             return@withContext cachedProducts
         }
 
-        var isFromFirestore = false
-        val firestoreList = mutableListOf<Product>()
-
         try {
             val db = FirebaseFirestore.getInstance()
             val snapshot = db.collection("products").get().result
-            if (snapshot != null && !snapshot.isEmpty) {
-                for (doc in snapshot.documents) {
-                    try {
-                        val item = doc.toObject(Product::class.java)?.copy(id = doc.id)
-                        if (item != null) {
-                            firestoreList.add(item)
-                        }
-                    } catch (e: Exception) {
-                        Log.w(LOG_TAG, "Bỏ qua document lỗi trên Firestore [${doc.id}]: ${e.localizedMessage}")
-                    }
-                }
-                if (firestoreList.isNotEmpty()) {
-                    isFromFirestore = true
-                    cachedProducts = firestoreList
-                }
+            val list = snapshot?.documents?.mapNotNull { doc ->
+                doc.toObject(Product::class.java)?.copy(id = doc.id)
+            } ?: emptyList()
+
+            if (list.isNotEmpty()) {
+                cachedProducts = list
+                return@withContext list
             }
         } catch (e: Exception) {
-            Log.e(LOG_TAG, "Lỗi kết nối Firestore collection('products')", e)
+            Log.e(LOG_TAG, "Lỗi đọc danh sách sản phẩm từ Firestore", e)
         }
 
-        val activeList = if (isFromFirestore) firestoreList else sampleProducts
-
-        var catCount = 0
-        var dogCount = 0
-        for (p in activeList) {
-            if (p.petType == "cat") {
-                catCount++
-            } else if (p.petType == "dog") {
-                dogCount++
-            }
-        }
-
-        Log.i(
-            LOG_TAG,
-            "Tải danh sách sản phẩm thành công! Tổng số: ${activeList.size} (Mèo: $catCount, Chó: $dogCount). Nguồn dữ liệu: ${if (isFromFirestore) "Firestore" else "Dữ liệu mẫu dự phòng (sampleProducts)"}"
-        )
-
-        if (cachedProducts.isEmpty()) {
-            cachedProducts = activeList
-        }
-
-        return@withContext activeList
-    }
-
-    /**
-     * Nén Bitmap và chuyển đổi sang chuỗi Base64 JPEG
-     */
-    fun bitmapToBase64Jpeg(bitmap: Bitmap): String {
-        val maxDimension = 800
-        val width = bitmap.width
-        val height = bitmap.height
-
-        val scaledBitmap = if (width > maxDimension || height > maxDimension) {
-            val ratio = width.toFloat() / height.toFloat()
-            val newWidth: Int
-            val newHeight: Int
-            if (width >= height) {
-                newWidth = maxDimension
-                newHeight = (maxDimension / ratio).toInt().coerceAtLeast(1)
-            } else {
-                newHeight = maxDimension
-                newWidth = (maxDimension * ratio).toInt().coerceAtLeast(1)
-            }
-            Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
-        } else {
-            bitmap
-        }
-
-        val outputStream = ByteArrayOutputStream()
-        scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
-        val byteArray = outputStream.toByteArray()
-        return Base64.encodeToString(byteArray, Base64.NO_WRAP)
-    }
-
-    /**
-     * Gửi hình ảnh đính kèm câu hỏi lên Gemini REST API để phân tích và tiến cử sản phẩm từ Firestore
-     */
-    suspend fun analyzeImageWithStoreProducts(
-        bitmap: Bitmap,
-        promptQuery: String = "Nhận diện thú cưng hoặc sản phẩm trong ảnh và gợi ý sản phẩm phù hợp"
-    ): Pair<String, List<Product>> = withContext(Dispatchers.IO) {
-        val products = fetchStoreProducts()
-        val apiKey = BuildConfig.GEMINI_API_KEY.trim().removeSurrounding("\"").trim()
-
-        if (apiKey.isBlank()) {
-            return@withContext Pair("API Key rỗng, không thể gửi ảnh tới Gemini.", products.take(4))
-        }
-
-        val base64Image = bitmapToBase64Jpeg(bitmap)
-        val systemContext = buildSystemContext(products)
-        val fullPrompt = "$systemContext\n\nNhiệm vụ: Hãy phân tích hình ảnh đính kèm (nhận diện loài chó/mèo, giống, độ tuổi hoặc món ăn/đồ dùng). $promptQuery"
-
-        val jsonPayload = JSONObject().apply {
-            val contents = JSONArray().apply {
-                val contentObj = JSONObject().apply {
-                    put("role", "user")
-                    val parts = JSONArray().apply {
-                        // Part 1: Inline Image Data
-                        put(JSONObject().apply {
-                            put("inline_data", JSONObject().apply {
-                                put("mime_type", "image/jpeg")
-                                put("data", base64Image)
-                            })
-                        })
-                        // Part 2: Text Prompt
-                        put(JSONObject().apply {
-                            put("text", fullPrompt)
-                        })
-                    }
-                    put("parts", parts)
-                }
-                put(contentObj)
-            }
-            put("contents", contents)
-        }
-
-        val activeModel = cachedModelName ?: "gemini-3.8-flash"
-        val cleanModel = activeModel.removePrefix("models/")
-        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$apiKey"
-
-        try {
-            val url = URL(endpoint)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                connectTimeout = 30000
-                readTimeout = 60000
-                doOutput = true
-            }
-
-            OutputStreamWriter(conn.outputStream, "UTF-8").use { os ->
-                os.write(jsonPayload.toString())
-                os.flush()
-            }
-
-            val code = conn.responseCode
-            if (code == HttpURLConnection.HTTP_OK) {
-                val responseString = BufferedReader(InputStreamReader(conn.inputStream, "UTF-8")).use {
-                    it.readText()
-                }
-                val replyText = parseGeminiResponse(responseString)
-                if (replyText.isNotBlank()) {
-                    val matchedProducts = matchRecommendedProductsList(replyText, products)
-                    return@withContext Pair(replyText, matchedProducts)
-                }
-            } else {
-                val errBody = try {
-                    conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                } catch (e: Exception) {
-                    ""
-                }
-                Log.e(LOG_TAG, "Phân tích ảnh Gemini thất bại HTTP $code: $errBody")
-            }
-        } catch (e: Exception) {
-            Log.e(LOG_TAG, "Lỗi gửi ảnh phân tích Gemini API", e)
-        }
-
-        val matchedProducts = matchRecommendedProductsList(promptQuery, products)
-        return@withContext Pair(
-            "Đã nhận diện hình ảnh! Dưới đây là danh sách sản phẩm dinh dưỡng và đồ dùng phù hợp nhất với bé cưng của bạn:",
-            matchedProducts
-        )
+        cachedProducts = sampleProducts
+        return@withContext sampleProducts
     }
 
     /**
@@ -388,6 +234,7 @@ object GeminiAiService {
                 val json = JSONObject(body)
                 val modelsArray = json.optJSONArray("models")
                 if (modelsArray != null) {
+                    // Danh sách từ khóa bị loại trừ hoàn toàn (không phải model chat văn bản)
                     val excludedKeywords = listOf(
                         "tts", "audio", "image", "imagen", "veo", "embedding",
                         "aqa", "live", "native", "vision", "robotics", "computer"
@@ -438,6 +285,7 @@ object GeminiAiService {
             Log.e(LOG_TAG, "Lỗi gọi List Models API: ${e.localizedMessage}", e)
         }
 
+        // Ưu tiên các model có chữ "flash"
         return resultList.sortedWith(Comparator { m1, m2 ->
             val m1Flash = m1.contains("flash", ignoreCase = true)
             val m2Flash = m2.contains("flash", ignoreCase = true)
@@ -581,22 +429,5 @@ object GeminiAiService {
                 discount = p.discountPercent
             )
         }
-    }
-
-    private fun matchRecommendedProductsList(
-        textContext: String,
-        products: List<Product>
-    ): List<Product> {
-        val lowerText = textContext.lowercase(Locale.getDefault())
-
-        val matched = products.filter { p ->
-            lowerText.contains(p.title.lowercase(Locale.getDefault())) ||
-                    lowerText.contains(p.brand.lowercase(Locale.getDefault())) ||
-                    (p.title.contains("Hạt", true) && lowerText.contains("hạt")) ||
-                    (p.title.contains("Cát", true) && lowerText.contains("cát")) ||
-                    (p.title.contains("Súp", true) && lowerText.contains("súp"))
-        }.take(4)
-
-        return if (matched.isNotEmpty()) matched else products.take(4)
     }
 }
