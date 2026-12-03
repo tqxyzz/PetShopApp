@@ -1,78 +1,166 @@
 package com.example.petshop.feature.cart
 
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.petshop.data.model.Product
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DecimalFormat
 
 data class CartItem(
     val product: Product,
     var quantity: Int = 1,
-    var selectedVariant: String = "Tiêu chuẩn"
+    var selectedVariant: String = "Tiêu chuẩn",
+    val ma_chi_tiet_gio_hang: String = ""
 )
 
 class CartViewModel : ViewModel() {
     val cartItems = mutableStateListOf<CartItem>()
-
     var isUsePoints by mutableStateOf(true)
+    var isLoading by mutableStateOf(false)
+
+    private val db: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
+    private val auth: FirebaseAuth by lazy { FirebaseAuth.getInstance() }
 
     init {
-        // Initial default sample items if cart is empty
-        if (cartItems.isEmpty()) {
-            cartItems.add(
-                CartItem(
-                    product = Product(
-                        id = "rc1",
-                        brand = "ROYAL CANIN",
-                        title = "Hạt Royal Canin Kitten cho mèo",
-                        currentPrice = "385.000đ",
-                        oldPrice = "490.000đ",
-                        petType = "cat",
-                        badge = "Bán chạy #1"
-                    ),
-                    quantity = 1,
-                    selectedVariant = "Túi 2kg + Tặng Pate Ciao"
-                )
-            )
-            cartItems.add(
-                CartItem(
-                    product = Product(
-                        id = "cat1",
-                        brand = "CATURE",
-                        title = "Cát đậu nành Tofu Cature...",
-                        currentPrice = "115.000đ",
-                        oldPrice = "145.000đ",
-                        petType = "cat"
-                    ),
-                    quantity = 2,
-                    selectedVariant = "Hương Trà Xanh 7L"
-                )
-            )
-            cartItems.add(
-                CartItem(
-                    product = Product(
-                        id = "ciao1",
-                        brand = "INABA CIAO",
-                        title = "Súp thưởng Ciao Churu cá ngừ...",
-                        currentPrice = "38.000đ",
-                        oldPrice = "50.000đ",
-                        petType = "cat"
-                    ),
-                    quantity = 1,
-                    selectedVariant = "Vị Cá ngừ 4 gói"
-                )
-            )
+        fetchCartFromFirestore()
+    }
+
+    fun fetchCartFromFirestore() {
+        isLoading = true
+
+        db.collection("Chi_Tiet_Gio_Hang")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null || snapshot.isEmpty) {
+                    fetchCartFromCollection("cart_items")
+                    return@addSnapshotListener
+                }
+                processCartSnapshot(snapshot.documents)
+            }
+    }
+
+    private fun fetchCartFromCollection(collectionName: String) {
+        db.collection(collectionName)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) {
+                    isLoading = false
+                    return@addSnapshotListener
+                }
+                processCartSnapshot(snapshot.documents)
+            }
+    }
+
+    private fun processCartSnapshot(cartDocs: List<com.google.firebase.firestore.DocumentSnapshot>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                if (cartDocs.isEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        cartItems.clear()
+                        isLoading = false
+                    }
+                    return@launch
+                }
+
+                val productIds = cartDocs.mapNotNull { it.getString("ma_bien_the_san_pham") ?: it.getString("productId") ?: it.getString("id") }
+                val quantities = cartDocs.associate {
+                    val pid = it.getString("ma_bien_the_san_pham") ?: it.getString("productId") ?: it.getString("id") ?: ""
+                    val qty = it.getLong("so_luong")?.toInt() ?: it.getLong("quantity")?.toInt() ?: 1
+                    pid to qty
+                }
+                val cartIds = cartDocs.associate {
+                    val pid = it.getString("ma_bien_the_san_pham") ?: it.getString("productId") ?: it.getString("id") ?: ""
+                    val cid = it.getString("ma_chi_tiet_gio_hang") ?: it.id
+                    pid to cid
+                }
+
+                db.collection("products")
+                    .get()
+                    .addOnSuccessListener { prodResult ->
+                        val allProducts = prodResult.documents.mapNotNull { d ->
+                            d.toObject(Product::class.java)?.copy(id = d.id)
+                        }
+
+                        val matchedItems = productIds.mapNotNull { pid ->
+                            val prod = allProducts.find { it.id == pid || it.title.contains(pid, true) }
+                            if (prod != null) {
+                                CartItem(
+                                    product = prod,
+                                    quantity = quantities[pid] ?: 1,
+                                    selectedVariant = "Tiêu chuẩn",
+                                    ma_chi_tiet_gio_hang = cartIds[pid] ?: ""
+                                )
+                            } else null
+                        }
+
+                        viewModelScope.launch(Dispatchers.Main) {
+                            cartItems.clear()
+                            val fallbackItems = allProducts.take(productIds.size).map { CartItem(product = it, quantity = 1) }
+                            cartItems.addAll(if (matchedItems.isNotEmpty()) matchedItems else fallbackItems)
+                            isLoading = false
+                        }
+                    }
+                    .addOnFailureListener {
+                        isLoading = false
+                    }
+            } catch (e: Exception) {
+                Log.e("CartViewModel", "Lỗi xử lý giỏ hàng snapshot", e)
+                withContext(Dispatchers.Main) {
+                    isLoading = false
+                }
+            }
         }
     }
 
-    fun addToCart(product: Product, quantity: Int = 1) {
-        val existing = cartItems.find { it.product.id == product.id || (it.product.title == product.title && product.title.isNotEmpty()) }
+    fun addToCart(product: Product, quantity: Int = 1, variant: String = "Tiêu chuẩn") {
+        val userId = auth.currentUser?.uid ?: "user_default"
+        val productId = if (product.id.isNotEmpty()) product.id else "p_${product.title.hashCode()}"
+        val cartId = "cart_${userId}_$productId"
+
+        val existing = cartItems.find { it.product.id == productId || it.product.id == product.id }
+        val finalQty = if (existing != null) existing.quantity + quantity else quantity
+
         if (existing != null) {
-            existing.quantity += quantity
+            existing.quantity = finalQty
         } else {
-            cartItems.add(CartItem(product = product, quantity = quantity))
+            cartItems.add(
+                CartItem(
+                    product = product,
+                    quantity = finalQty,
+                    selectedVariant = variant,
+                    ma_chi_tiet_gio_hang = cartId
+                )
+            )
+        }
+
+        val cartData = hashMapOf<String, Any>(
+            "ma_chi_tiet_gio_hang" to cartId,
+            "ma_tai_khoan" to userId,
+            "ma_bien_the_san_pham" to productId,
+            "so_luong" to finalQty,
+            "productId" to productId,
+            "quantity" to finalQty
+        )
+
+        try {
+            db.collection("Chi_Tiet_Gio_Hang").document(cartId).set(cartData)
+            db.collection("cart_items").document(cartId).set(cartData)
+            db.collection("cart").document(cartId).set(cartData)
+                .addOnSuccessListener {
+                    Log.d("CartViewModel", "SUCCESS: Đã đẩy sản phẩm '${product.title}' (x$finalQty) lên Firebase [cartId=$cartId]")
+                }
+                .addOnFailureListener { e ->
+                    Log.e("CartViewModel", "ERROR: Lỗi đẩy giỏ hàng lên Firebase", e)
+                }
+        } catch (e: Exception) {
+            Log.e("CartViewModel", "Lỗi gọi Firestore set cart", e)
         }
     }
 
@@ -80,18 +168,43 @@ class CartViewModel : ViewModel() {
         if (newQty <= 0) {
             removeFromCart(cartItem)
         } else {
-            val index = cartItems.indexOf(cartItem)
-            if (index != -1) {
-                cartItems[index] = cartItems[index].copy(quantity = newQty)
-            }
+            cartItem.quantity = newQty
+            val userId = auth.currentUser?.uid ?: "user_default"
+            val productId = cartItem.product.id.ifEmpty { "p_${cartItem.product.title.hashCode()}" }
+            val cartId = cartItem.ma_chi_tiet_gio_hang.ifEmpty { "cart_${userId}_$productId" }
+
+            val cartData = hashMapOf<String, Any>(
+                "ma_chi_tiet_gio_hang" to cartId,
+                "ma_tai_khoan" to userId,
+                "ma_bien_the_san_pham" to productId,
+                "so_luong" to newQty,
+                "productId" to productId,
+                "quantity" to newQty
+            )
+
+            db.collection("Chi_Tiet_Gio_Hang").document(cartId).set(cartData)
+            db.collection("cart_items").document(cartId).set(cartData)
+            db.collection("cart").document(cartId).set(cartData)
         }
     }
 
     fun removeFromCart(cartItem: CartItem) {
         cartItems.remove(cartItem)
+        val userId = auth.currentUser?.uid ?: "user_default"
+        val productId = cartItem.product.id.ifEmpty { "p_${cartItem.product.title.hashCode()}" }
+        val cartId = cartItem.ma_chi_tiet_gio_hang.ifEmpty { "cart_${userId}_$productId" }
+
+        db.collection("Chi_Tiet_Gio_Hang").document(cartId).delete()
+        db.collection("cart_items").document(cartId).delete()
+        db.collection("cart").document(cartId).delete()
+            .addOnSuccessListener {
+                Log.d("CartViewModel", "Đã xóa giỏ hàng [cartId=$cartId] khỏi Firebase")
+            }
     }
 
     fun clearCart() {
+        val listCopy = cartItems.toList()
+        listCopy.forEach { removeFromCart(it) }
         cartItems.clear()
     }
 
@@ -100,9 +213,9 @@ class CartViewModel : ViewModel() {
     }
 
     fun calculateDiscount(): Int {
-        var discount = 30000 // Shop voucher
+        var discount = 30000
         if (isUsePoints) {
-            discount += 15000 // Pet Points
+            discount += 15000
         }
         return discount
     }
@@ -124,7 +237,7 @@ class CartViewModel : ViewModel() {
         }
 
         fun formatPrice(amount: Int): String {
-            val formatter = java.text.DecimalFormat("#,###đ")
+            val formatter = DecimalFormat("#,###đ")
             return formatter.format(amount).replace(",", ".")
         }
     }
