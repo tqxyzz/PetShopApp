@@ -93,6 +93,8 @@ fun HomeScreen(
     onNavigateToBrand: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAssistant: () -> Unit = {},
+    onNavigateToOrder: () -> Unit = {},
+    onNavigateToWishlist: () -> Unit = {},
     onNavigateToSearchHistory: () -> Unit = {},
     onNavigateToCameraScan: () -> Unit = {},
     onNavigateToCategoryProductList: (String) -> Unit = {},
@@ -131,7 +133,11 @@ fun HomeScreen(
                 .verticalScroll(scrollState)
         ) {
             // 1. Top Header Bar
-            HomeTopHeaderBar(onNavigateToCart = onNavigateToCart)
+            HomeTopHeaderBar(
+                onNavigateToCart = onNavigateToCart,
+                onNavigateToWishlist = onNavigateToWishlist,
+                onNavigateToOrder = onNavigateToOrder
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
             // 2. Search Bar & Hot Tags
@@ -140,9 +146,10 @@ fun HomeScreen(
                 onCameraClick = onNavigateToCameraScan
             )
             Spacer(modifier = Modifier.height(12.dp))
-            // Admin Import Button Banner
+//            // Admin Import Button Banner
 //            val context = LocalContext.current
 //            var importStatus by remember { mutableStateOf<String?>(null) }
+//            var isImportSuccess by remember { mutableStateOf(true) }
 //
 //            Box(
 //                modifier = Modifier
@@ -152,8 +159,11 @@ fun HomeScreen(
 //                    .background(SecondarySurface)
 //                    .border(1.dp, PrimaryCTA, RoundedCornerShape(16.dp))
 //                    .clickable {
-//                        importProductsFromAssets(context)
-//                        importStatus = "Đã import toàn bộ 16 bảng chuẩn ERD lên Firestore!"
+//                        importStatus = "Đang import 16 bảng lên Firestore..."
+//                        importProductsFromAssets(context) { success, msg ->
+//                            isImportSuccess = success
+//                            importStatus = msg
+//                        }
 //                    }
 //                    .padding(12.dp),
 //                contentAlignment = Alignment.Center
@@ -170,7 +180,7 @@ fun HomeScreen(
 //                        Text(
 //                            text = importStatus!!,
 //                            fontSize = 12.sp,
-//                            color = SuccessText
+//                            color = if (isImportSuccess) SuccessText else DangerText
 //                        )
 //                    }
 //                }
@@ -345,7 +355,9 @@ fun HomeScreen(
 
 @Composable
 fun HomeTopHeaderBar(
-    onNavigateToCart: () -> Unit
+    onNavigateToCart: () -> Unit = {},
+    onNavigateToWishlist: () -> Unit = {},
+    onNavigateToOrder: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -390,32 +402,49 @@ fun HomeTopHeaderBar(
             }
         }
 
-        // Action Buttons Top-Right: Bell, Cart (Badge), Profile
+        // Action Buttons Top-Right: Heart (Wishlist), Ticket (Orders), Cart, Profile
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Notification Bell
+            // Wishlist Heart Icon
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(SecondarySurface)
-                    .clickable { },
+                    .clickable { onNavigateToWishlist() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_bell),
-                    contentDescription = null,
+                    painter = painterResource(id = R.drawable.ic_heart),
+                    contentDescription = "Wishlist",
+                    tint = AdminMaroon,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            // Order List Icon
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(SecondarySurface)
+                    .clickable { onNavigateToOrder() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_ticket),
+                    contentDescription = "Orders",
                     tint = PrimaryText,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
             // Cart with Badge
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(SecondarySurface)
                     .clickable { onNavigateToCart() },
@@ -423,9 +452,9 @@ fun HomeTopHeaderBar(
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_shopping_bag),
-                    contentDescription = null,
+                    contentDescription = "Cart",
                     tint = PrimaryText,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
 
                 // Red Badge Count
@@ -433,14 +462,14 @@ fun HomeTopHeaderBar(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 2.dp, y = (-2).dp)
-                        .size(18.dp)
+                        .size(16.dp)
                         .clip(CircleShape)
                         .background(PrimaryCTA),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "3",
-                        fontSize = 10.sp,
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -450,7 +479,7 @@ fun HomeTopHeaderBar(
             // User Profile
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(AdminMaroon),
                 contentAlignment = Alignment.Center
