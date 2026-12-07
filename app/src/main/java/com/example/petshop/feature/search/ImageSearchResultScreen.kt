@@ -1,6 +1,5 @@
 package com.example.petshop.feature.search
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,10 +44,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.petshop.R
 import com.example.petshop.data.model.Product
-import com.example.petshop.feature.ai.GeminiAiService
 import com.example.petshop.ui.components.ProductCard
 import com.example.petshop.ui.theme.AdminMaroon
 import com.example.petshop.ui.theme.BorderDivider
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import com.example.petshop.ui.theme.CardSurface
 import com.example.petshop.ui.theme.DangerText
 import com.example.petshop.ui.theme.GlobalBackground
@@ -73,34 +72,18 @@ fun ImageSearchResultScreen(
     onNavigateToCart: () -> Unit = {},
     onProductClick: (Product) -> Unit = {},
     onAddToCart: (Product) -> Unit = {},
-    viewModel: SearchViewModel = viewModel()
+    viewModel: SearchViewModel = viewModel(),
+    visualViewModel: VisualSearchViewModel = viewModel()
 ) {
     var selectedFilterIndex by remember { mutableStateOf(1) }
-    val capturedBitmap = CameraScanImageHolder.capturedBitmap
-
-    var aiAnalysisText by remember { mutableStateOf<String?>(null) }
-    var aiMatchedProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
-    var isAiAnalyzing by remember { mutableStateOf(false) }
 
     LaunchedEffect(searchQuery) {
         viewModel.onQueryChanged(searchQuery)
     }
 
-    LaunchedEffect(capturedBitmap) {
-        if (capturedBitmap != null) {
-            isAiAnalyzing = true
-            val (textResult, productList) = GeminiAiService.analyzeImageWithStoreProducts(
-                capturedBitmap,
-                "Nhận diện thú cưng hoặc sản phẩm trong ảnh và gợi ý sản phẩm phù hợp từ kho cửa hàng"
-            )
-            aiAnalysisText = textResult
-            aiMatchedProducts = productList
-            isAiAnalyzing = false
-        }
-    }
-
-    val products = if (aiMatchedProducts.isNotEmpty()) aiMatchedProducts else viewModel.searchResults
-    val isLoading = viewModel.isLoading || isAiAnalyzing
+    val visualMatches = visualViewModel.searchResults
+    val products = if (visualMatches.isNotEmpty()) visualMatches.map { it.product } else viewModel.searchResults
+    val isLoading = viewModel.isLoading || visualViewModel.isAnalyzing
 
     Scaffold(
         containerColor = GlobalBackground
@@ -251,6 +234,7 @@ fun ImageSearchResultScreen(
                             )
                         }
 
+                        // Badge count
                         Box(
                             modifier = Modifier
                                 .size(16.dp)
@@ -271,7 +255,7 @@ fun ImageSearchResultScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // CAPTURED IMAGE PREVIEW & AI RECOGNITION CARD
+            // DETECTED AI / SEARCH QUERY CARD
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -290,18 +274,18 @@ fun ImageSearchResultScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Image Crop Preview
+                        // Image Crop Preview / Icon Box
                         Box(
                             modifier = Modifier
-                                .size(72.dp)
+                                .size(64.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color(0xFFFFF7F2))
                                 .border(2.dp, PrimaryCTA, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (capturedBitmap != null) {
+                            if (visualViewModel.capturedBitmap != null) {
                                 Image(
-                                    bitmap = capturedBitmap.asImageBitmap(),
+                                    bitmap = visualViewModel.capturedBitmap!!.asImageBitmap(),
                                     contentDescription = "Ảnh đã quét",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
@@ -332,7 +316,7 @@ fun ImageSearchResultScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = if (capturedBitmap != null) "Đã quét thành công" else "Kết quả chính xác",
+                                        text = "Kết quả chính xác",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = SuccessText
@@ -343,7 +327,7 @@ fun ImageSearchResultScreen(
                             Spacer(modifier = Modifier.height(4.dp))
 
                             Text(
-                                text = if (capturedBitmap != null) "Phân tích ảnh Gemini Lens" else "Từ khóa: \"$searchQuery\"",
+                                text = "Từ khóa: \"$searchQuery\"",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryText,
@@ -352,48 +336,9 @@ fun ImageSearchResultScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Tìm thấy ${products.size} sản phẩm phù hợp từ Firestore",
+                                text = "Tìm thấy ${products.size} sản phẩm phù hợp",
                                 fontSize = 12.sp,
                                 color = MutedText
-                            )
-                        }
-                    }
-                }
-
-                // AI ANALYSIS RESULT TEXT CARD (IF AVAILABLE)
-                if (!aiAnalysisText.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(SecondarySurface)
-                            .border(1.dp, BorderDivider, RoundedCornerShape(18.dp))
-                            .padding(14.dp)
-                    ) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_robot),
-                                    contentDescription = null,
-                                    tint = PrimaryCTA,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Nhận diện & Tư vấn từ Gemini AI:",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = PrimaryText
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = aiAnalysisText!!,
-                                fontSize = 12.sp,
-                                color = SecondaryText,
-                                lineHeight = 17.sp
                             )
                         }
                     }
@@ -486,7 +431,7 @@ fun ImageSearchResultScreen(
                         CircularProgressIndicator(color = PrimaryCTA)
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Đang nhận diện ảnh & đối chiếu kho Firestore...",
+                            text = "Đang tìm kiếm sản phẩm...",
                             fontSize = 13.sp,
                             color = MutedText
                         )
@@ -515,7 +460,7 @@ fun ImageSearchResultScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Thử chụp lại góc máy khác rõ nét hơn...",
+                            text = "Thử tìm kiếm với từ khóa khác như \"hạt\", \"chó\", \"mèo\", \"pate\"...",
                             fontSize = 12.sp,
                             color = MutedText
                         )
@@ -532,14 +477,14 @@ fun ImageSearchResultScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            painter = painterResource(id = R.drawable.ic_sparkles),
+                            painter = painterResource(id = R.drawable.ic_sparkle),
                             contentDescription = null,
                             tint = PrimaryCTA,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Gợi ý ${products.size} sản phẩm từ kho Firestore",
+                            text = "Tìm thấy ${products.size} sản phẩm tương đồng nhất",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryText
@@ -547,7 +492,7 @@ fun ImageSearchResultScreen(
                     }
 
                     Text(
-                        text = "Khớp nhất",
+                        text = "Sắp xếp: Tự động",
                         fontSize = 12.sp,
                         color = MutedText
                     )
@@ -753,50 +698,58 @@ fun ImageSearchResultScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
-                            // Action Buttons
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(22.dp))
                                         .background(SecondarySoft)
-                                        .clickable { onProductClick(bestMatch) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Xem chi tiết",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = SecondarySoftText
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(PrimaryCTA)
                                         .clickable { onAddToCart(bestMatch) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            painter = painterResource(id = R.drawable.ic_shopping_bag),
+                                            painter = painterResource(id = R.drawable.ic_cart_add),
                                             contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(14.dp)
+                                            tint = SecondarySoftText,
+                                            modifier = Modifier.size(16.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "Thêm vào giỏ",
-                                            fontSize = 12.sp,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = SecondarySoftText
+                                        )
+                                    }
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(PrimaryCTA)
+                                        .clickable { onProductClick(bestMatch) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_lightning),
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Xem chi tiết",
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White
                                         )
@@ -807,40 +760,48 @@ fun ImageSearchResultScreen(
                     }
                 }
 
-                // OTHER MATCHED PRODUCTS GRID
-                if (products.size > 1) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
+                // Remaining products 2-column grid
+                val otherProducts = products.drop(1)
+                if (otherProducts.isNotEmpty()) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Text(
-                            text = "Sản phẩm gợi ý thêm cho bé",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(16.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(PrimaryCTA)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Sản phẩm gợi ý khác",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryText
+                            )
+                        }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        val remainingProducts = products.drop(1)
-                        val rows = remainingProducts.chunked(2)
-
-                        for (rowProducts in rows) {
+                        // Chunk into pairs of 2
+                        otherProducts.chunked(2).forEach { pair ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                for (product in rowProducts) {
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        ProductCard(
-                                            product = product,
-                                            onProductClick = onProductClick,
-                                            onAddToCart = onAddToCart
-                                        )
-                                    }
+                                pair.forEach { prod ->
+                                    ProductCard(
+                                        product = prod,
+                                        onProductClick = { onProductClick(prod) },
+                                        onAddToCart = { onAddToCart(prod) },
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
-                                if (rowProducts.size == 1) {
+                                if (pair.size == 1) {
                                     Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
