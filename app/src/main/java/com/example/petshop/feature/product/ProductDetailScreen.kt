@@ -88,7 +88,7 @@ fun ProductDetailScreen(
 ) {
     var selectedWeightIndex by remember { mutableStateOf(1) } // 1: Túi 2kg
 
-    var activeSheetAction by remember { mutableStateOf(initialSheetAction) }
+    var activeSheetAction by remember { mutableStateOf(DetailSheetAction.NONE) }
     var sheetQuantity by remember { mutableStateOf(1) }
     var sheetSelectedVariantIndex by remember { mutableStateOf(1) }
 
