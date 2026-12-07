@@ -2,16 +2,16 @@ package com.example.petshop.feature.search
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
-import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -27,6 +27,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,7 +67,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.petshop.R
 import com.example.petshop.ui.theme.AdminMaroon
 import com.example.petshop.ui.theme.BorderDivider
@@ -80,6 +80,7 @@ import com.example.petshop.ui.theme.SecondarySurface
 import com.example.petshop.ui.theme.SecondaryText
 import com.example.petshop.ui.theme.SuccessBg
 import com.example.petshop.ui.theme.SuccessText
+import java.io.File
 
 fun imageProxyToBitmap(imageProxy: ImageProxy): Bitmap {
     val planeProxy = imageProxy.planes[0]
@@ -109,36 +110,57 @@ fun CameraScanScreen(
         "💊 Y tế & Chăm sóc"
     )
 
-    // Camera permission handling
+    // Camera states
     var hasCameraPermission by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
         )
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted: Boolean ->
+    ) { isGranted ->
         hasCameraPermission = isGranted
-    }
-
-    LaunchedEffect(Unit) {
-        if (!hasCameraPermission) {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
+        if (!isGranted) {
+            Toast.makeText(context, "Chưa được cấp quyền Camera", Toast.LENGTH_SHORT).show()
         }
     }
 
-    // Gallery image picker launcher
+    // Gallery launcher
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            viewModel.onGalleryImageSelected(context, uri)
-            onCapture()
+            try {
+                val inputStream = context.contentResolver.openInputStream(uri)
+                val bitmap = if (inputStream != null) {
+                    inputStream.use { BitmapFactory.decodeStream(it) }
+                } else {
+                    null
+                }
+
+                if (bitmap != null) {
+                    CameraScanImageHolder.capturedBitmap = bitmap
+                    Toast.makeText(context, "Đã chọn ảnh từ thư viện!", Toast.LENGTH_SHORT).show()
+                    onCapture()
+                } else {
+                    Toast.makeText(context, "Không thể đọc hình ảnh đã chọn!", Toast.LENGTH_SHORT).show()
+                    Log.e("CameraScan", "decodeStream trả về null cho Uri: $uri")
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Lỗi nạp ảnh từ thư viện: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                Log.e("CameraScan", "Lỗi đọc stream Uri thư viện: ${e.localizedMessage}", e)
+            }
         }
     }
 
-    var imageCapture: ImageCapture? by remember { mutableStateOf(null) }
+    var cameraControl by remember { mutableStateOf<CameraControl?>(null) }
+    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var isTorchOn by remember { mutableStateOf(false) }
+    var cameraLensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
 
     // Scanning animation laser position
     val infiniteTransition = rememberInfiniteTransition(label = "scan_line")
@@ -152,32 +174,53 @@ fun CameraScanScreen(
         label = "laser"
     )
 
-    fun takePhotoAndSearch() {
-        val capture = imageCapture ?: run {
-            onCapture()
-            return
-        }
+    val capturePhoto = {
+        val capture = imageCapture
+        if (capture == null) {
+            Toast.makeText(context, "Camera chưa sẵn sàng, vui lòng thử lại!", Toast.LENGTH_SHORT).show()
+            Log.e("CameraScan", "imageCapture == null")
+        } else {
+            try {
+                Toast.makeText(context, "Đang chụp ảnh...", Toast.LENGTH_SHORT).show()
+                val fileAnhTam = File(context.cacheDir, "camera_scan_${System.currentTimeMillis()}.jpg")
+                val outputOptions = ImageCapture.OutputFileOptions.Builder(fileAnhTam).build()
+                val executor = ContextCompat.getMainExecutor(context)
 
-        capture.takePicture(
-            ContextCompat.getMainExecutor(context),
-            object : ImageCapture.OnImageCapturedCallback() {
-                override fun onCaptureSuccess(imageProxy: ImageProxy) {
-                    try {
-                        val bitmap = imageProxyToBitmap(imageProxy)
-                        imageProxy.close()
-                        viewModel.onImageCaptured(bitmap)
-                    } catch (e: Exception) {
-                        imageProxy.close()
+                capture.takePicture(
+                    outputOptions,
+                    executor,
+                    object : ImageCapture.OnImageSavedCallback {
+                        override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                            try {
+                                val bitmap = BitmapFactory.decodeFile(fileAnhTam.absolutePath)
+                                if (bitmap != null) {
+                                    CameraScanImageHolder.capturedBitmap = bitmap
+                                    onCapture()
+                                } else {
+                                    Toast.makeText(context, "Lỗi đọc file ảnh vừa chụp!", Toast.LENGTH_SHORT).show()
+                                    Log.e("CameraScan", "BitmapFactory.decodeFile trả về null")
+                                    onCapture()
+                                }
+                            } catch (ex: Exception) {
+                                Toast.makeText(context, "Lỗi giải mã ảnh: ${ex.localizedMessage}", Toast.LENGTH_SHORT).show()
+                                Log.e("CameraScan", "Lỗi decode file ảnh: ${ex.localizedMessage}", ex)
+                                onCapture()
+                            }
+                        }
+
+                        override fun onError(exception: ImageCaptureException) {
+                            Toast.makeText(context, "Lỗi chụp ảnh: ${exception.localizedMessage}", Toast.LENGTH_SHORT).show()
+                            Log.e("CameraScan", "ImageCaptureException: ${exception.localizedMessage}", exception)
+                            onCapture()
+                        }
                     }
-                    onCapture()
-                }
-
-                override fun onError(exception: ImageCaptureException) {
-                    Log.e("CameraScanScreen", "Image capture error: ${exception.localizedMessage}")
-                    onCapture()
-                }
+                )
+            } catch (e: Exception) {
+                Toast.makeText(context, "Lỗi khởi tạo file chụp: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                Log.e("CameraScan", "Lỗi tạo file ảnh tạm: ${e.localizedMessage}", e)
+                onCapture()
             }
-        )
+        }
     }
 
     Scaffold(
@@ -197,7 +240,6 @@ fun CameraScanScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Back Button
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -214,7 +256,6 @@ fun CameraScanScreen(
                     )
                 }
 
-                // Title
                 Text(
                     text = "Quét Ảnh Bé Cưng",
                     fontSize = 17.sp,
@@ -222,7 +263,6 @@ fun CameraScanScreen(
                     color = PrimaryText
                 )
 
-                // Actions: Close & Profile
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -267,30 +307,29 @@ fun CameraScanScreen(
                     .height(440.dp)
                     .padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(32.dp))
-                    .background(Color(0xFF5C493E))
+                    .background(Color(0xFF2D231E))
             ) {
                 if (hasCameraPermission) {
-                    // CameraX Live Preview View
+                    // Live CameraPreview using CameraX
                     AndroidView(
                         factory = { ctx ->
-                            val previewView = PreviewView(ctx)
+                            val previewView = PreviewView(ctx).apply {
+                                scaleType = PreviewView.ScaleType.FILL_CENTER
+                            }
                             val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-
                             cameraProviderFuture.addListener({
                                 val cameraProvider = cameraProviderFuture.get()
                                 val preview = Preview.Builder().build().also {
                                     it.setSurfaceProvider(previewView.surfaceProvider)
                                 }
-
-                                imageCapture = ImageCapture.Builder()
+                                val capture = ImageCapture.Builder()
                                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                                     .build()
+                                imageCapture = capture
 
-                                val cameraSelector = if (viewModel.isCameraFront) {
-                                    CameraSelector.DEFAULT_FRONT_CAMERA
-                                } else {
-                                    CameraSelector.DEFAULT_BACK_CAMERA
-                                }
+                                val cameraSelector = CameraSelector.Builder()
+                                    .requireLensFacing(cameraLensFacing)
+                                    .build()
 
                                 try {
                                     cameraProvider.unbindAll()
@@ -298,69 +337,90 @@ fun CameraScanScreen(
                                         lifecycleOwner,
                                         cameraSelector,
                                         preview,
-                                        imageCapture
+                                        capture
                                     )
-
-                                    if (camera.cameraInfo.hasFlashUnit()) {
-                                        camera.cameraControl.enableTorch(viewModel.isFlashOn)
-                                    }
+                                    cameraControl = camera.cameraControl
                                 } catch (e: Exception) {
-                                    Log.e("CameraScanScreen", "Camera binding failed", e)
+                                    Log.e("CameraScan", "Lỗi bind CameraX: ${e.localizedMessage}")
                                 }
                             }, ContextCompat.getMainExecutor(ctx))
-
                             previewView
                         },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        update = { previewView ->
+                            val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+                            cameraProviderFuture.addListener({
+                                val cameraProvider = cameraProviderFuture.get()
+                                val preview = Preview.Builder().build().also {
+                                    it.setSurfaceProvider(previewView.surfaceProvider)
+                                }
+                                val capture = ImageCapture.Builder()
+                                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                                    .build()
+                                imageCapture = capture
+
+                                val cameraSelector = CameraSelector.Builder()
+                                    .requireLensFacing(cameraLensFacing)
+                                    .build()
+
+                                try {
+                                    cameraProvider.unbindAll()
+                                    val camera = cameraProvider.bindToLifecycle(
+                                        lifecycleOwner,
+                                        cameraSelector,
+                                        preview,
+                                        capture
+                                    )
+                                    cameraControl = camera.cameraControl
+                                } catch (e: Exception) {
+                                    Log.e("CameraScan", "Lỗi update CameraX: ${e.localizedMessage}")
+                                }
+                            }, ContextCompat.getMainExecutor(context))
+                        }
                     )
                 } else {
-                    // Fallback when camera permission is denied
-                    Box(
+                    // Request Permission Card
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0xFF3B2A20),
-                                        Color(0xFF6E5646),
-                                        Color(0xFF4A372C)
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(24.dp)
+                        Text(text = "📷", fontSize = 48.sp)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Cần quyền truy cập Camera",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Cho phép ứng dụng dùng camera để quét ảnh sản phẩm & bé cưng của bạn.",
+                            fontSize = 12.sp,
+                            color = Color.White.copy(alpha = 0.8f),
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(PrimaryCTA)
+                                .clickable { permissionLauncher.launch(Manifest.permission.CAMERA) }
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
                         ) {
-                            Text(text = "📷", fontSize = 48.sp)
-                            Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Chưa cấp quyền truy cập Camera",
-                                fontSize = 15.sp,
+                                text = "Cấp quyền Camera ngay",
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(PrimaryCTA)
-                                    .clickable { permissionLauncher.launch(Manifest.permission.CAMERA) }
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = "Cấp quyền Camera",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
                         }
                     }
                 }
 
-                // In-Camera Top Control Overlay Bar
+                // Top Overlay Controls
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -384,7 +444,6 @@ fun CameraScanScreen(
                         )
                     }
 
-                    // Live AI Indicator Pill
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
@@ -408,30 +467,40 @@ fun CameraScanScreen(
                         }
                     }
 
-                    // Flash & Flip Camera Buttons
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Flash Button
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(if (viewModel.isFlashOn) PrimaryCTA else Color.Black.copy(alpha = 0.4f))
-                                .clickable { viewModel.toggleFlash() },
+                                .background(if (isTorchOn) PrimaryCTA else Color.Black.copy(alpha = 0.4f))
+                                .clickable {
+                                    isTorchOn = !isTorchOn
+                                    cameraControl?.enableTorch(isTorchOn)
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_flash_off),
+                                painter = painterResource(id = if (isTorchOn) R.drawable.ic_flame else R.drawable.ic_flash_off),
                                 contentDescription = "Flash",
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
 
+                        // Switch Camera Button
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.4f))
-                                .clickable { viewModel.toggleCameraFacing() },
+                                .clickable {
+                                    cameraLensFacing = if (cameraLensFacing == CameraSelector.LENS_FACING_BACK) {
+                                        CameraSelector.LENS_FACING_FRONT
+                                    } else {
+                                        CameraSelector.LENS_FACING_BACK
+                                    }
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -444,14 +513,13 @@ fun CameraScanScreen(
                     }
                 }
 
-                // SCANNING BOUNDING BOX FRAME (Center of Viewfinder)
+                // SCANNING BOUNDING BOX FRAME
                 Box(
                     modifier = Modifier
                         .size(240.dp, 230.dp)
                         .align(Alignment.Center)
                         .border(3.dp, PrimaryCTA, RoundedCornerShape(24.dp))
                 ) {
-                    // Animated Scanning Laser Line
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -468,7 +536,6 @@ fun CameraScanScreen(
                             )
                     )
 
-                    // Paw Print Icon Badge
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -485,14 +552,14 @@ fun CameraScanScreen(
                         )
                     }
 
-                    // Live Status Tag at Bottom
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .offset(y = 18.dp)
+                            .offset(y = 26.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .background(Color.White)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -503,30 +570,15 @@ fun CameraScanScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Sẵn sàng quét sản phẩm",
+                                text = "Đã sẵn sàng quét nhận diện",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryText
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(SuccessBg)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "AI Ready",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SuccessText
-                                )
-                            }
                         }
                     }
                 }
 
-                // Overlay Text Below Scanner Box
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -556,7 +608,7 @@ fun CameraScanScreen(
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
+                contentPadding = PaddingValues(horizontal = 16.dp)
             ) {
                 itemsIndexed(scanCategories) { index, title ->
                     val isSelected = index == selectedCategoryIndex
@@ -593,9 +645,7 @@ fun CameraScanScreen(
                 // Gallery Option
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clickable {
-                        galleryLauncher.launch("image/*")
-                    }
+                    modifier = Modifier.clickable { galleryLauncher.launch("image/*") }
                 ) {
                     Box(
                         modifier = Modifier
@@ -627,7 +677,7 @@ fun CameraScanScreen(
                         .size(80.dp)
                         .clip(CircleShape)
                         .background(Color(0xFFFFE2DC))
-                        .clickable { takePhotoAndSearch() },
+                        .clickable { capturePhoto() },
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
