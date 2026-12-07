@@ -19,10 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,19 +41,17 @@ import com.example.petshop.ui.theme.DangerText
 import com.example.petshop.ui.theme.MutedText
 import com.example.petshop.ui.theme.PrimaryCTA
 import com.example.petshop.ui.theme.PrimaryText
-import com.example.petshop.ui.theme.SecondarySoft
 import com.example.petshop.ui.theme.SecondarySoftText
-import com.example.petshop.ui.theme.SecondarySurface
 
 @Composable
 fun ProductCard(
     product: Product,
     onProductClick: (Product) -> Unit,
     onAddToCart: (Product) -> Unit,
+    isFavorite: Boolean = false,
+    onFavoriteToggle: ((Product) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    var isFavorite by remember { mutableStateOf(false) }
-
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -84,7 +78,6 @@ fun ProductCard(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    // Product Mock Graphic / Illustration
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = when (product.petType) {
@@ -102,7 +95,6 @@ fun ProductCard(
                     }
                 }
 
-                // Top-Left Badge (e.g. "Bán chạy", "Thảo mộc", "Mới về")
                 if (!product.badge.isNullOrEmpty()) {
                     val (bgColor, textColor) = when (product.badgeColor) {
                         "green" -> Color(0xFFDCFCE7) to Color(0xFF15803D)
@@ -136,12 +128,14 @@ fun ProductCard(
                         .shadow(4.dp, CircleShape)
                         .clip(CircleShape)
                         .background(CardSurface)
-                        .clickable { isFavorite = !isFavorite },
+                        .clickable {
+                            onFavoriteToggle?.invoke(product)
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_heart),
-                        contentDescription = null,
+                        contentDescription = "Yêu thích",
                         tint = if (isFavorite) DangerText else BorderDivider,
                         modifier = Modifier.size(16.dp)
                     )
@@ -152,7 +146,6 @@ fun ProductCard(
             Column(
                 modifier = Modifier.padding(12.dp)
             ) {
-                // Brand Text
                 Text(
                     text = product.brand,
                     fontSize = 10.sp,
@@ -163,7 +156,6 @@ fun ProductCard(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                // Product Title
                 Text(
                     text = product.title,
                     fontSize = 13.sp,
@@ -176,7 +168,6 @@ fun ProductCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Rating & Sales Count
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -202,14 +193,12 @@ fun ProductCard(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Price Row & Cart Action Button
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        // Current Price
                         Text(
                             text = product.currentPrice,
                             fontSize = 15.sp,
@@ -217,7 +206,6 @@ fun ProductCard(
                             color = PrimaryText
                         )
 
-                        // Old Price & Discount Badge
                         if (!product.oldPrice.isNullOrEmpty()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -239,7 +227,6 @@ fun ProductCard(
                         }
                     }
 
-                    // Cart Action Circle Button
                     Box(
                         modifier = Modifier
                             .size(36.dp)

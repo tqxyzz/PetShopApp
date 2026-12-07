@@ -144,6 +144,7 @@ fun CategoryProductListScreen(
     onBack: () -> Unit,
     onNavigateToCart: () -> Unit = {},
     onProductClick: (Product) -> Unit = {},
+    onAddToCart: (Product) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedSort by remember { mutableStateOf("Phổ biến") }
@@ -161,13 +162,37 @@ fun CategoryProductListScreen(
                     doc.toObject(Product::class.java)?.copy(id = doc.id)
                 }
                 val filtered = list.filter { p ->
-                    p.category.equals(categoryTitle, ignoreCase = true) ||
-                    categoryTitle.contains(p.category, ignoreCase = true) ||
-                    p.title.contains(categoryTitle, ignoreCase = true) ||
-                    p.brand.contains(categoryTitle, ignoreCase = true) ||
-                    (categoryTitle.contains("Thức ăn", true) && (p.title.contains("Hạt", true) || p.title.contains("Pate", true))) ||
-                    (categoryTitle.contains("Phụ kiện", true) && p.title.contains("chơi", true)) ||
-                    (categoryTitle.contains("Cát", true) && p.title.contains("Cát", true))
+                    val isCatTarget = categoryTitle.contains("Mèo", ignoreCase = true)
+                    val isDogTarget = categoryTitle.contains("Chó", ignoreCase = true) || categoryTitle.contains("Cún", ignoreCase = true)
+
+                    val petTypeMatch = when {
+                        isCatTarget -> p.petType == "cat" || p.title.contains("Mèo", ignoreCase = true) || p.category.contains("Mèo", ignoreCase = true)
+                        isDogTarget -> p.petType == "dog" || p.title.contains("Chó", ignoreCase = true) || p.title.contains("Cún", ignoreCase = true) || p.category.contains("Chó", ignoreCase = true)
+                        else -> true
+                    }
+
+                    val typeKeywordMatch = when {
+                        categoryTitle.contains("Hạt", true) || categoryTitle.contains("Thức ăn", true) ->
+                            p.title.contains("Hạt", true) || p.category.contains("Thức ăn", true)
+                        categoryTitle.contains("Pate", true) || categoryTitle.contains("Ướt", true) || categoryTitle.contains("Súp", true) ->
+                            p.title.contains("Pate", true) || p.title.contains("Súp", true) || p.category.contains("Pate", true)
+                        categoryTitle.contains("Cát", true) ->
+                            p.title.contains("Cát", true) || p.category.contains("Cát", true)
+                        categoryTitle.contains("Đồ chơi", true) || categoryTitle.contains("chơi", true) || categoryTitle.contains("cào", true) ->
+                            p.title.contains("chơi", true) || p.title.contains("cầu", true) || p.title.contains("cào", true) || p.category.contains("chơi", true)
+                        categoryTitle.contains("Vòng cổ", true) || categoryTitle.contains("Dây", true) ->
+                            p.title.contains("Vòng", true) || p.title.contains("Dây", true) || p.category.contains("Vòng", true)
+                        categoryTitle.contains("Chuồng", true) || categoryTitle.contains("Đệm", true) ->
+                            p.title.contains("Chuồng", true) || p.title.contains("Đệm", true) || p.title.contains("Nệm", true)
+                        else -> true
+                    }
+
+                    val directMatch = p.category.contains(categoryTitle, ignoreCase = true) ||
+                                      categoryTitle.contains(p.category, ignoreCase = true) ||
+                                      p.title.contains(categoryTitle, ignoreCase = true) ||
+                                      p.brand.contains(categoryTitle, ignoreCase = true)
+
+                    (directMatch || petTypeMatch) && typeKeywordMatch
                 }
                 productList = if (filtered.isNotEmpty()) filtered else list
             }
@@ -506,7 +531,7 @@ fun CategoryProductListScreen(
                         ProductCard(
                             product = product,
                             onProductClick = onProductClick,
-                            onAddToCart = {},
+                            onAddToCart = onAddToCart,
                             modifier = Modifier.weight(1f)
                         )
                     }

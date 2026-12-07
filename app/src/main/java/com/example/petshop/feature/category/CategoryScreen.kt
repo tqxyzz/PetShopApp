@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.example.petshop.R
 import com.example.petshop.data.model.CategoryGroup
 import com.example.petshop.data.model.SubCategoryItem
-import com.example.petshop.data.model.sampleDogCategoryGroups
+import com.example.petshop.data.model.dogCategoryGroups
 import com.example.petshop.data.model.sampleSidebarCategories
 import com.example.petshop.ui.components.HomeTab
 import com.example.petshop.ui.components.PetShopBottomNavBar
@@ -148,7 +148,19 @@ fun CategoryScreen(
                     }
                 }
 
-                // Right Content Area
+                // Dynamic Right Content Area based on selectedSidebarId
+                val (activeTitle, activeGroups) = when (selectedSidebarId) {
+                    "cat_2" -> "Danh mục dành cho Mèo 🐱" to com.example.petshop.data.model.catCategoryGroups
+                    "cat_3" -> "Thức ăn khô & Dinh dưỡng 🧱" to com.example.petshop.data.model.dryFoodCategoryGroups
+                    "cat_4" -> "Pate & Thức ăn tươi 🥫" to com.example.petshop.data.model.pateCategoryGroups
+                    "cat_5" -> "Bánh thưởng & Snack 🍪" to com.example.petshop.data.model.dogCategoryGroups
+                    "cat_6" -> "Cát vệ sinh & Khử mùi 🧹" to com.example.petshop.data.model.litterCategoryGroups
+                    "cat_7" -> "Đồ chơi & Cào móng 🎾" to com.example.petshop.data.model.toyCategoryGroups
+                    "cat_8" -> "Chuồng, Nệm & Ổ nằm 🏠" to com.example.petshop.data.model.bedCategoryGroups
+                    "cat_9" -> "Vòng cổ, Dây dắt & Yếm 🦮" to com.example.petshop.data.model.collarCategoryGroups
+                    else -> "Danh mục dành cho Cún 🐶" to com.example.petshop.data.model.dogCategoryGroups
+                }
+
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -165,7 +177,7 @@ fun CategoryScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Danh mục dành cho Cún",
+                                text = activeTitle,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = PrimaryText
@@ -195,8 +207,8 @@ fun CategoryScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Render Subcategory Groups
-                    sampleDogCategoryGroups.forEach { group ->
+                    // Render Dynamic Subcategory Groups
+                    activeGroups.forEach { group ->
                         CategoryGroupSection(
                             group = group,
                             onSeeAll = { onNavigateToCategoryProductList(group.title) },
