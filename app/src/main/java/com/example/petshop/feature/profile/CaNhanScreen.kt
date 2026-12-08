@@ -44,6 +44,12 @@ fun CaNhanScreen(
     onNavigateToLanguageAppearance: () -> Unit,
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToPaymentMethods: () -> Unit = {},
+    onNavigateToAllOrders: () -> Unit = {},
+    onNavigateToPendingOrders: () -> Unit = {},
+    onNavigateToPreparingOrders: () -> Unit = {},
+    onNavigateToShippingOrders: () -> Unit = {},
+    onNavigateToReviews: () -> Unit = {},
+    onNavigateToReturns: () -> Unit = {},
     onNavigateToHome: () -> Unit,
     onNavigateToCategory: () -> Unit,
     onNavigateToAssistant: () -> Unit,
@@ -58,6 +64,12 @@ fun CaNhanScreen(
     var userEmail by remember { mutableStateOf("") }
     var userPhone by remember { mutableStateOf("") }
     var userPets by remember { mutableStateOf<List<PetModel>>(emptyList()) }
+
+    var pendingCount by remember { mutableStateOf(0) }
+    var preparingCount by remember { mutableStateOf(0) }
+    var shippingCount by remember { mutableStateOf(0) }
+    var reviewCount by remember { mutableStateOf(0) }
+    var returnCount by remember { mutableStateOf(0) }
 
     LaunchedEffect(currentUser) {
         val uid = currentUser?.uid ?: ""
@@ -87,6 +99,33 @@ fun CaNhanScreen(
                         userPets = snapshot.documents.mapNotNull { doc ->
                             doc.toObject(PetModel::class.java)
                         }
+                    }
+                }
+
+            FirebaseFirestore.getInstance().collection("orders")
+                .whereEqualTo("ma_tai_khoan", uid)
+                .addSnapshotListener { snapshot, _ ->
+                    if (snapshot != null) {
+                        var p = 0
+                        var pr = 0
+                        var s = 0
+                        var r = 0
+                        var ret = 0
+                        snapshot.documents.forEach { doc ->
+                            val status = doc.getString("trang_thai_don_hang") ?: ""
+                            when {
+                                status.contains("Chờ", true) || status.contains("duyệt", true) -> p++
+                                status.contains("chuẩn bị", true) || status.contains("đóng gói", true) -> pr++
+                                status.contains("giao", true) || status.contains("vận chuyển", true) -> s++
+                                status.contains("Hoàn tất", true) || status.contains("Đã nhận", true) -> r++
+                                status.contains("Trả", true) || status.contains("Đổi", true) -> ret++
+                            }
+                        }
+                        pendingCount = p
+                        preparingCount = pr
+                        shippingCount = s
+                        reviewCount = r
+                        returnCount = ret
                     }
                 }
         }
@@ -426,109 +465,7 @@ fun CaNhanScreen(
                 }
             }
 
-            // 3. Đặc quyền hội viên
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(CardSurface)
-                    .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                    .clickable { onNavigateToMembership() }
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_star),
-                            contentDescription = null,
-                            tint = PrimaryCTA,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "Đặc quyền hội viên",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(SecondarySoft)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = if (isGuest) "Miễn phí tham gia" else "Hạng Vàng",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = SecondarySoftText
-                        )
-                    }
-                }
-
-                val perks = listOf(
-                    Triple("Tích lũy Pet Points", "Đổi quà phụ kiện & voucher giảm tới 30% giá trị đơn hàng.", R.drawable.ic_piggy),
-                    Triple("Nhận Voucher ưu đãi", "Nhận ngay mã giảm giá chào mừng & quà sinh nhật riêng của Boss.", R.drawable.ic_ticket),
-                    Triple("Lưu sản phẩm yêu thích", "Theo dõi hạt, cát vệ sinh và thông báo khi có Flash Sale sốc.", R.drawable.ic_heart)
-                )
-
-                perks.forEach { (title, desc, iconRes) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(SecondarySurface)
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(CardSurface),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(id = iconRes),
-                                contentDescription = null,
-                                tint = PrimaryCTA,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = title,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = desc,
-                                fontSize = 11.sp,
-                                color = MutedText,
-                                lineHeight = 15.sp
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 4. My Orders Section
+            // 4. My Orders Section (Dynamic badges based on Firebase counts)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -569,7 +506,7 @@ fun CaNhanScreen(
                         fontWeight = FontWeight.Bold,
                         color = PrimaryCTA,
                         modifier = Modifier.clickable {
-                            if (isGuest) onNavigateToLogin()
+                            if (isGuest) onNavigateToLogin() else onNavigateToAllOrders()
                         }
                     )
                 }
@@ -579,18 +516,28 @@ fun CaNhanScreen(
                     horizontalArrangement = Arrangement.SpaceAround
                 ) {
                     val orderStatuses = listOf(
-                        Triple("Chờ duyệt", R.drawable.ic_ticket, if (isGuest) null else "1"),
-                        Triple("Chuẩn bị", R.drawable.ic_store, if (isGuest) null else "2"),
-                        Triple("Đang giao", R.drawable.ic_truck, if (isGuest) null else "1"),
-                        Triple("Đánh giá", R.drawable.ic_star, if (isGuest) null else "4"),
-                        Triple("Trả hàng", R.drawable.ic_cart_add, null)
+                        Triple("Chờ duyệt", R.drawable.ic_ticket, if (pendingCount > 0) pendingCount.toString() else null),
+                        Triple("Chuẩn bị", R.drawable.ic_store, if (preparingCount > 0) preparingCount.toString() else null),
+                        Triple("Đang giao", R.drawable.ic_truck, if (shippingCount > 0) shippingCount.toString() else null),
+                        Triple("Đánh giá", R.drawable.ic_star, if (reviewCount > 0) reviewCount.toString() else null),
+                        Triple("Trả hàng", R.drawable.ic_cart_add, if (returnCount > 0) returnCount.toString() else null)
                     )
 
                     orderStatuses.forEach { (title, iconRes, badge) ->
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.clickable {
-                                if (isGuest) onNavigateToLogin()
+                                if (isGuest) {
+                                    onNavigateToLogin()
+                                } else {
+                                    when (title) {
+                                        "Chờ duyệt" -> onNavigateToPendingOrders()
+                                        "Chuẩn bị" -> onNavigateToPreparingOrders()
+                                        "Đang giao" -> onNavigateToShippingOrders()
+                                        "Đánh giá" -> onNavigateToReviews()
+                                        "Trả hàng" -> onNavigateToReturns()
+                                    }
+                                }
                             }
                         ) {
                             Box(modifier = Modifier.size(42.dp)) {
@@ -655,7 +602,7 @@ fun CaNhanScreen(
                 }
             }
 
-            // 5. My Pets Section ("Boss cưng của tôi") - Dynamic based on Firestore userPets
+            // 5. My Pets Section ("Boss cưng của tôi")
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -937,7 +884,8 @@ fun CaNhanScreen(
                             text = "›",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MutedText
+                            color = MutedText,
+                            modifier = Modifier.padding(end = 4.dp)
                         )
                     }
                 }
@@ -994,7 +942,7 @@ fun CaNhanScreen(
                     fontWeight = FontWeight.Bold,
                     color = MutedText
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = "Phiên bản Avocado PetShop v2.4.0 (2025) • Dành riêng cho thú cưng",
                     fontSize = 10.sp,

@@ -363,7 +363,7 @@ fun DanhSachBossScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    painter = painterResource(id = R.drawable.ic_cart_add),
+                                    painter = painterResource(id = R.drawable.ic_trash),
                                     contentDescription = "Delete",
                                     tint = DangerText,
                                     modifier = Modifier.size(14.dp)
