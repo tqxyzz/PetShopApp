@@ -62,6 +62,7 @@ import com.example.petshop.ui.theme.PrimaryText
 import com.example.petshop.ui.theme.SecondarySoft
 import com.example.petshop.ui.theme.SecondarySoftText
 import com.example.petshop.ui.theme.SecondarySurface
+import com.example.petshop.data.model.Product
 import com.example.petshop.ui.theme.SecondaryText
 import com.example.petshop.ui.theme.SuccessText
 
@@ -69,7 +70,7 @@ import com.example.petshop.ui.theme.SuccessText
 fun FlashSaleScreen(
     onBack: () -> Unit,
     onNavigateToCart: () -> Unit = {},
-    onAddToCart: (FlashSaleItem) -> Unit = {},
+    onAddToCart: (Product) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 ) {
@@ -295,7 +296,18 @@ fun FlashSaleScreen(
             filteredItems.forEach { item ->
                 FlashSaleDetailCard(
                     item = item,
-                    onBuyNow = { onAddToCart(item) }
+                    onBuyNow = {
+                        onAddToCart(
+                            Product(
+                                id = item.id,
+                                brand = item.brand,
+                                title = item.title,
+                                currentPrice = item.currentPrice,
+                                oldPrice = item.oldPrice,
+                                imageUrl = item.imageUrl
+                            )
+                        )
+                    }
                 )
             }
         }

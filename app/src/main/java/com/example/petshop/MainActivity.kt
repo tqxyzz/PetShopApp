@@ -33,6 +33,7 @@ import com.example.petshop.feature.product.ProductDetailScreen
 import com.example.petshop.feature.cart.CartViewModel
 import com.example.petshop.feature.checkout.CheckoutViewModel
 import com.example.petshop.feature.search.CameraScanScreen
+import com.example.petshop.ui.components.QuickAddVariantBottomSheet
 import com.google.firebase.auth.FirebaseAuth
 import com.example.petshop.feature.search.ImageSearchResultScreen
 import com.example.petshop.feature.search.SearchHistoryScreen
@@ -65,6 +66,8 @@ import com.example.petshop.feature.order.DeliveredOrdersScreen
 import com.example.petshop.feature.order.ReviewsScreen
 import com.example.petshop.feature.order.ReturnsScreen
 import com.example.petshop.ui.theme.PetShopTheme
+
+
 
 sealed class AppScreen {
     object Splash : AppScreen()
@@ -127,6 +130,7 @@ class MainActivity : ComponentActivity() {
                 var activeCategoryTitle by remember { mutableStateOf("Đồ Dùng & Thức Ăn Cho Chó") }
                 var activeSearchQuery by remember { mutableStateOf("hạt cho chó") }
                 var selectedProduct by remember { mutableStateOf<com.example.petshop.data.model.Product?>(null) }
+                var quickAddProduct by remember { mutableStateOf<com.example.petshop.data.model.Product?>(null) }
                 var productDetailOrigin by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
                 var categoryProductListOrigin by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
                 var addressReturnScreen by remember { mutableStateOf<AppScreen>(AppScreen.SoDiaChi) }
@@ -236,6 +240,9 @@ class MainActivity : ComponentActivity() {
                                         activeCategoryTitle = categoryTitle
                                         categoryProductListOrigin = AppScreen.Home
                                         currentScreen = AppScreen.CategoryProductList
+                                    },
+                                    onAddToCart = { prod ->
+                                        quickAddProduct = prod
                                     }
                                 )
                             }
@@ -243,6 +250,9 @@ class MainActivity : ComponentActivity() {
                                 FlashSaleScreen(
                                     onBack = {
                                         currentScreen = AppScreen.Home
+                                    },
+                                    onAddToCart = { prod ->
+                                        quickAddProduct = prod
                                     }
                                 )
                             }
@@ -277,13 +287,24 @@ class MainActivity : ComponentActivity() {
                                     categoryTitle = activeCategoryTitle,
                                     onBack = {
                                         currentScreen = categoryProductListOrigin
+                                    },
+                                    onAddToCart = { prod ->
+                                        quickAddProduct = prod
                                     }
                                 )
                             }
                             is AppScreen.SearchHistory -> {
                                 SearchHistoryScreen(
                                     onBack = { currentScreen = AppScreen.Home },
-                                    onNavigateToCameraScan = { currentScreen = AppScreen.CameraScan }
+                                    onNavigateToCameraScan = { currentScreen = AppScreen.CameraScan },
+                                    onProductClick = { prod ->
+                                        selectedProduct = prod
+                                        productDetailOrigin = AppScreen.SearchHistory
+                                        currentScreen = AppScreen.ProductDetail
+                                    },
+                                    onAddToCart = { prod ->
+                                        quickAddProduct = prod
+                                    }
                                 )
                             }
                             is AppScreen.CameraScan -> {
@@ -294,7 +315,15 @@ class MainActivity : ComponentActivity() {
                             is AppScreen.ImageSearchResult -> {
                                 ImageSearchResultScreen(
                                     searchQuery = activeSearchQuery,
-                                    onBack = { currentScreen = AppScreen.SearchHistory }
+                                    onBack = { currentScreen = AppScreen.SearchHistory },
+                                    onProductClick = { prod ->
+                                        selectedProduct = prod
+                                        productDetailOrigin = AppScreen.ImageSearchResult
+                                        currentScreen = AppScreen.ProductDetail
+                                    },
+                                    onAddToCart = { prod ->
+                                        quickAddProduct = prod
+                                    }
                                 )
                             }
                             is AppScreen.ProductDetail -> {
@@ -306,17 +335,16 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToCart = {
                                         checkAuthAndProceed { currentScreen = AppScreen.Cart }
                                     },
-                                    onAddToCart = { prod, _, _ ->
+                                    onAddToCart = { prod, qty, variant ->
                                         checkAuthAndProceed {
-                                            cartViewModel.addToCart(prod)
+                                            cartViewModel.addToCart(prod, qty, variant)
                                         }
                                     },
-                                    onBuyNow = {
+                                    onBuyNow = { prod, qty, variant ->
                                         checkAuthAndProceed {
-                                            if (selectedProduct != null) {
-                                                cartViewModel.addToCart(selectedProduct!!)
-                                            }
-                                            currentScreen = AppScreen.Cart
+                                            cartViewModel.addToCart(prod, qty, variant)
+                                            checkoutViewModel.setDirectBuyNow(prod, qty, variant)
+                                            currentScreen = AppScreen.ShippingAddress
                                         }
                                     }
                                 )
@@ -670,6 +698,21 @@ class MainActivity : ComponentActivity() {
                                 onDismiss = { showForgotPasswordDialog = false },
                                 onSubmit = { email ->
                                     // Password recovery
+                                }
+                            )
+                        }
+
+                        if (quickAddProduct != null) {
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            QuickAddVariantBottomSheet(
+                                product = quickAddProduct!!,
+                                onDismiss = { quickAddProduct = null },
+                                onConfirm = { prod, qty, variant ->
+                                    checkAuthAndProceed {
+                                        cartViewModel.addToCart(prod, qty, variant)
+                                        quickAddProduct = null
+                                        android.widget.Toast.makeText(ctx, "✅ Đã thêm '${prod.title}' vào giỏ hàng", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             )
                         }

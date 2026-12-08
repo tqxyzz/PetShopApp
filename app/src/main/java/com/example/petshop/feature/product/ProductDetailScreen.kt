@@ -84,7 +84,7 @@ fun ProductDetailScreen(
     onBack: () -> Unit = {},
     onNavigateToCart: () -> Unit = {},
     onAddToCart: (Product, Int, String) -> Unit = { _, _, _ -> },
-    onBuyNow: () -> Unit = {}
+    onBuyNow: (Product, Int, String) -> Unit = { _, _, _ -> }
 ) {
     var selectedWeightIndex by remember { mutableStateOf(1) } // 1: Túi 2kg
 
@@ -759,9 +759,8 @@ fun ProductDetailScreen(
 
                                 if (isBuyNow) {
                                     if (customizedProduct != null) {
-                                        onAddToCart(customizedProduct, sheetQuantity, selectedVariantName)
+                                        onBuyNow(customizedProduct, sheetQuantity, selectedVariantName)
                                     }
-                                    onBuyNow()
                                 } else {
                                     if (customizedProduct != null) {
                                         onAddToCart(customizedProduct, sheetQuantity, selectedVariantName)
