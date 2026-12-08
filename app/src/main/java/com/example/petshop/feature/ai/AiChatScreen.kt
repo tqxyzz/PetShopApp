@@ -88,7 +88,6 @@ import com.example.petshop.ui.theme.SecondaryText
 import com.example.petshop.ui.theme.SuccessBg
 import com.example.petshop.ui.theme.SuccessText
 import com.example.petshop.utils.UserAccountUtils
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -97,6 +96,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AiChatScreen(
+    initialPrompt: String = "",
     onBack: () -> Unit = {},
     onNavigateToProductDetail: (String) -> Unit = {},
     onAddToCart: (String) -> Unit = {}
@@ -156,39 +156,6 @@ fun AiChatScreen(
 
         UserAccountUtils.fetchCurrentAccountId { accId ->
             currentAccountId = accId
-            try {
-                FirebaseFirestore.getInstance().collection("chats")
-                    .whereEqualTo("ma_tai_khoan", accId)
-                    .get()
-                    .addOnSuccessListener { snapshot ->
-                        if (snapshot != null && !snapshot.isEmpty) {
-                            val historyMsgs = snapshot.documents.mapNotNull { doc ->
-                                val senderType = doc.getString("loai_nguoi_gui") ?: "Khách hàng"
-                                val content = doc.getString("noi_dung") ?: return@mapNotNull null
-                                val timeStr = doc.getString("ngay_tro_chuyen") ?: "10:14"
-                                val ts = doc.getLong("timestamp") ?: 0L
-
-                                Pair(
-                                    ts,
-                                    ChatMessage(
-                                        id = doc.id,
-                                        sender = if (senderType == "Khách hàng") "user" else "bot",
-                                        text = content,
-                                        timestamp = timeStr,
-                                        isFromGemini = senderType != "Khách hàng"
-                                    )
-                                )
-                            }.sortedBy { it.first }.map { it.second }
-
-                            if (historyMsgs.isNotEmpty()) {
-                                messages.clear()
-                                messages.addAll(historyMsgs)
-                            }
-                        }
-                    }
-            } catch (e: Exception) {
-                // Ignore safely
-            }
         }
     }
 
@@ -207,7 +174,6 @@ fun AiChatScreen(
         if (isBotLoading) return
 
         val currentTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-        val currentDateStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
 
         val userMsgText = if (cleanQuery.isNotBlank()) cleanQuery else "📷 [Đã đính kèm 1 hình ảnh]"
 
@@ -220,21 +186,6 @@ fun AiChatScreen(
                 attachedImageBitmap = currentBitmap
             )
         )
-
-        try {
-            val userChatMap = hashMapOf(
-                "ma_phien_tro_chuyen" to "session_${System.currentTimeMillis()}",
-                "ma_tai_khoan" to currentAccountId,
-                "loai_nguoi_gui" to "Khách hàng",
-                "noi_dung" to userMsgText,
-                "ngay_tro_chuyen" to currentDateStr,
-                "trang_thai" to "Đang hoạt động",
-                "timestamp" to System.currentTimeMillis()
-            )
-            FirebaseFirestore.getInstance().collection("chats").add(userChatMap)
-        } catch (e: Exception) {
-            // Ignore safely
-        }
 
         inputText = ""
         selectedImageBitmap = null
@@ -289,23 +240,12 @@ fun AiChatScreen(
             messages.removeAll { it.id == loadingId }
             messages.add(responseMsg)
             isBotLoading = false
+        }
+    }
 
-            if (responseMsg.isFromGemini) {
-                try {
-                    val botChatMap = hashMapOf(
-                        "ma_phien_tro_chuyen" to "session_${System.currentTimeMillis()}",
-                        "ma_tai_khoan" to currentAccountId,
-                        "loai_nguoi_gui" to "Trợ lý AI",
-                        "noi_dung" to responseMsg.text,
-                        "ngay_tro_chuyen" to currentDateStr,
-                        "trang_thai" to "Đang hoạt động",
-                        "timestamp" to System.currentTimeMillis()
-                    )
-                    FirebaseFirestore.getInstance().collection("chats").add(botChatMap)
-                } catch (e: Exception) {
-                    // Ignore safely
-                }
-            }
+    LaunchedEffect(initialPrompt) {
+        if (initialPrompt.isNotBlank() && messages.none { it.text == initialPrompt }) {
+            handleSend(initialPrompt)
         }
     }
 
@@ -1155,7 +1095,7 @@ private fun ChatBottomInputBar(
                         painter = painterResource(id = R.drawable.ic_send),
                         contentDescription = "Send",
                         tint = Color.White,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }

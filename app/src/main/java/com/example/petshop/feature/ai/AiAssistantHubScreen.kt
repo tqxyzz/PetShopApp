@@ -20,6 +20,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -34,18 +37,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import com.example.petshop.R
 import com.example.petshop.data.model.AiRecentChat
 import com.example.petshop.data.model.AiTool
@@ -58,7 +58,6 @@ import com.example.petshop.ui.theme.BorderDivider
 import com.example.petshop.ui.theme.CardSurface
 import com.example.petshop.ui.theme.GlobalBackground
 import com.example.petshop.ui.theme.IconPrimaryBg
-import com.example.petshop.ui.theme.IconPrimaryTint
 import com.example.petshop.ui.theme.MutedText
 import com.example.petshop.ui.theme.PlaceholderText
 import com.example.petshop.ui.theme.PrimaryCTA
@@ -77,7 +76,7 @@ fun AiAssistantHubScreen(
     onBack: () -> Unit = {},
     onNavigateToHome: () -> Unit = {},
     onNavigateToCategory: () -> Unit = {},
-    onNavigateToChat: () -> Unit = {},
+    onNavigateToChat: (String) -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToNotification: () -> Unit = {}
 ) {
@@ -271,7 +270,7 @@ fun AiAssistantHubScreen(
                                     imeAction = ImeAction.Send
                                 ),
                                 keyboardActions = KeyboardActions(
-                                    onSend = { onNavigateToChat() }
+                                    onSend = { onNavigateToChat(promptQuery) }
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -295,7 +294,7 @@ fun AiAssistantHubScreen(
                                 .size(36.dp)
                                 .clip(CircleShape)
                                 .background(PrimaryCTA)
-                                .clickable { onNavigateToChat() },
+                                .clickable { onNavigateToChat(promptQuery) },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -365,12 +364,13 @@ fun AiAssistantHubScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(quickQuestions) { question ->
+                    val cleanQuestion = question.replace("✏ ", "").replace("🐾 ", "").replace("🍖 ", "")
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .background(CardSurface)
                             .border(1.dp, BorderDivider, RoundedCornerShape(16.dp))
-                            .clickable { onNavigateToChat() }
+                            .clickable { onNavigateToChat(cleanQuestion) }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(
@@ -420,7 +420,7 @@ fun AiAssistantHubScreen(
                 sampleAiTools.forEach { tool ->
                     AiToolCard(
                         tool = tool,
-                        onClick = onNavigateToChat
+                        onClick = { onNavigateToChat(tool.title) }
                     )
                 }
             }
@@ -451,7 +451,7 @@ fun AiAssistantHubScreen(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryCTA,
-                    modifier = Modifier.clickable { }
+                    modifier = Modifier.clickable { onNavigateToChat("Lịch sử hội thoại") }
                 )
             }
 
@@ -464,7 +464,7 @@ fun AiAssistantHubScreen(
                 sampleRecentChats.forEach { recent ->
                     AiRecentChatCard(
                         recent = recent,
-                        onClick = onNavigateToChat
+                        onClick = { onNavigateToChat(recent.title) }
                     )
                 }
             }
@@ -533,7 +533,7 @@ fun AiAssistantHubScreen(
                         .height(52.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(PrimaryCTA)
-                        .clickable { onNavigateToChat() },
+                        .clickable { onNavigateToChat(promptQuery.ifBlank { "Tư vấn dinh dưỡng cho bé cưng" }) },
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -581,7 +581,6 @@ private fun AiHubHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Circular Back Arrow Button (matching CartScreen & WishlistScreen)
             Box(
                 modifier = Modifier
                     .size(36.dp)
