@@ -8,8 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.petshop.data.model.Product
+import com.example.petshop.utils.UserAccountUtils
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,25 +32,61 @@ class CartViewModel : ViewModel() {
     private val db: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
     private val auth: FirebaseAuth by lazy { FirebaseAuth.getInstance() }
 
+    private var cartListener: ListenerRegistration? = null
+    private var fallbackCartListener: ListenerRegistration? = null
+    private var authStateListener: FirebaseAuth.AuthStateListener? = null
+
     init {
-        fetchCartFromFirestore()
+        authStateListener = FirebaseAuth.AuthStateListener {
+            fetchCartFromFirestore()
+        }
+        auth.addAuthStateListener(authStateListener!!)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        authStateListener?.let { auth.removeAuthStateListener(it) }
+        cartListener?.remove()
+        fallbackCartListener?.remove()
+    }
+
+    private fun getAccountId(onResult: (String) -> Unit) {
+        val currentUser = auth.currentUser
+        if (currentUser != null) {
+            UserAccountUtils.fetchCurrentAccountId { accId ->
+                if (accId.isNotBlank() && accId != "acc_002") {
+                    onResult(accId)
+                } else {
+                    onResult(currentUser.uid)
+                }
+            }
+        } else {
+            onResult("user_default")
+        }
     }
 
     fun fetchCartFromFirestore() {
         isLoading = true
+        getAccountId { userId ->
+            cartListener?.remove()
+            fallbackCartListener?.remove()
 
-        db.collection("Chi_Tiet_Gio_Hang")
-            .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null || snapshot.isEmpty) {
-                    fetchCartFromCollection("cart_items")
-                    return@addSnapshotListener
+            cartListener = db.collection("Chi_Tiet_Gio_Hang")
+                .whereEqualTo("ma_tai_khoan", userId)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null || snapshot == null || snapshot.isEmpty) {
+                        fetchCartFromCollection("cart_items", userId)
+                        return@addSnapshotListener
+                    }
+                    processCartSnapshot(snapshot.documents)
                 }
-                processCartSnapshot(snapshot.documents)
-            }
+        }
     }
 
-    private fun fetchCartFromCollection(collectionName: String) {
-        db.collection(collectionName)
+    private fun fetchCartFromCollection(collectionName: String, userId: String) {
+        fallbackCartListener?.remove()
+        fallbackCartListener = db.collection(collectionName)
+            .whereEqualTo("ma_tai_khoan", userId)
             .addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) {
                     isLoading = false
@@ -69,18 +107,6 @@ class CartViewModel : ViewModel() {
                     return@launch
                 }
 
-                val productIds = cartDocs.mapNotNull { it.getString("ma_bien_the_san_pham") ?: it.getString("productId") ?: it.getString("id") }
-                val quantities = cartDocs.associate {
-                    val pid = it.getString("ma_bien_the_san_pham") ?: it.getString("productId") ?: it.getString("id") ?: ""
-                    val qty = it.getLong("so_luong")?.toInt() ?: it.getLong("quantity")?.toInt() ?: 1
-                    pid to qty
-                }
-                val cartIds = cartDocs.associate {
-                    val pid = it.getString("ma_bien_the_san_pham") ?: it.getString("productId") ?: it.getString("id") ?: ""
-                    val cid = it.getString("ma_chi_tiet_gio_hang") ?: it.id
-                    pid to cid
-                }
-
                 db.collection("products")
                     .get()
                     .addOnSuccessListener { prodResult ->
@@ -88,22 +114,28 @@ class CartViewModel : ViewModel() {
                             d.toObject(Product::class.java)?.copy(id = d.id)
                         }
 
-                        val matchedItems = productIds.mapNotNull { pid ->
+                        val matchedItems = cartDocs.mapNotNull { doc ->
+                            val pid = doc.getString("ma_bien_the_san_pham") ?: doc.getString("productId") ?: doc.getString("id") ?: ""
+                            val qty = doc.getLong("so_luong")?.toInt() ?: doc.getLong("quantity")?.toInt() ?: 1
+                            val cid = doc.getString("ma_chi_tiet_gio_hang") ?: doc.id
+                            val variantStr = doc.getString("selectedVariant") ?: doc.getString("phuong_thuc_phan_loai") ?: "Tiêu chuẩn"
+                            val customPrice = doc.getString("customPrice") ?: doc.getString("currentPrice") ?: ""
+
                             val prod = allProducts.find { it.id == pid || it.title.contains(pid, true) }
                             if (prod != null) {
+                                val finalProd = if (customPrice.isNotEmpty()) prod.copy(currentPrice = customPrice) else prod
                                 CartItem(
-                                    product = prod,
-                                    quantity = quantities[pid] ?: 1,
-                                    selectedVariant = "Tiêu chuẩn",
-                                    ma_chi_tiet_gio_hang = cartIds[pid] ?: ""
+                                    product = finalProd,
+                                    quantity = qty,
+                                    selectedVariant = variantStr,
+                                    ma_chi_tiet_gio_hang = cid
                                 )
                             } else null
                         }
 
                         viewModelScope.launch(Dispatchers.Main) {
                             cartItems.clear()
-                            val fallbackItems = allProducts.take(productIds.size).map { CartItem(product = it, quantity = 1) }
-                            cartItems.addAll(if (matchedItems.isNotEmpty()) matchedItems else fallbackItems)
+                            cartItems.addAll(matchedItems)
                             isLoading = false
                         }
                     }
@@ -120,47 +152,53 @@ class CartViewModel : ViewModel() {
     }
 
     fun addToCart(product: Product, quantity: Int = 1, variant: String = "Tiêu chuẩn") {
-        val userId = auth.currentUser?.uid ?: "user_default"
-        val productId = if (product.id.isNotEmpty()) product.id else "p_${product.title.hashCode()}"
-        val cartId = "cart_${userId}_$productId"
+        getAccountId { userId ->
+            val productId = if (product.id.isNotEmpty()) product.id else "p_${product.title.hashCode()}"
+            val variantKey = variant.replace("[^a-zA-Z0-9]".toRegex(), "_")
+            val cartId = "cart_${userId}_${productId}_$variantKey"
 
-        val existing = cartItems.find { it.product.id == productId || it.product.id == product.id }
-        val finalQty = if (existing != null) existing.quantity + quantity else quantity
+            val existing = cartItems.find { 
+                (it.product.id == productId || it.product.id == product.id) && it.selectedVariant == variant 
+            }
+            val finalQty = if (existing != null) existing.quantity + quantity else quantity
 
-        if (existing != null) {
-            existing.quantity = finalQty
-        } else {
-            cartItems.add(
-                CartItem(
-                    product = product,
-                    quantity = finalQty,
-                    selectedVariant = variant,
-                    ma_chi_tiet_gio_hang = cartId
+            if (existing != null) {
+                existing.quantity = finalQty
+            } else {
+                cartItems.add(
+                    CartItem(
+                        product = product,
+                        quantity = finalQty,
+                        selectedVariant = variant,
+                        ma_chi_tiet_gio_hang = cartId
+                    )
                 )
+            }
+
+            val cartData = hashMapOf<String, Any>(
+                "ma_chi_tiet_gio_hang" to cartId,
+                "ma_tai_khoan" to userId,
+                "ma_bien_the_san_pham" to productId,
+                "selectedVariant" to variant,
+                "customPrice" to product.currentPrice,
+                "so_luong" to finalQty,
+                "productId" to productId,
+                "quantity" to finalQty
             )
-        }
 
-        val cartData = hashMapOf<String, Any>(
-            "ma_chi_tiet_gio_hang" to cartId,
-            "ma_tai_khoan" to userId,
-            "ma_bien_the_san_pham" to productId,
-            "so_luong" to finalQty,
-            "productId" to productId,
-            "quantity" to finalQty
-        )
-
-        try {
-            db.collection("Chi_Tiet_Gio_Hang").document(cartId).set(cartData)
-            db.collection("cart_items").document(cartId).set(cartData)
-            db.collection("cart").document(cartId).set(cartData)
-                .addOnSuccessListener {
-                    Log.d("CartViewModel", "SUCCESS: Đã đẩy sản phẩm '${product.title}' (x$finalQty) lên Firebase [cartId=$cartId]")
-                }
-                .addOnFailureListener { e ->
-                    Log.e("CartViewModel", "ERROR: Lỗi đẩy giỏ hàng lên Firebase", e)
-                }
-        } catch (e: Exception) {
-            Log.e("CartViewModel", "Lỗi gọi Firestore set cart", e)
+            try {
+                db.collection("Chi_Tiet_Gio_Hang").document(cartId).set(cartData)
+                db.collection("cart_items").document(cartId).set(cartData)
+                db.collection("cart").document(cartId).set(cartData)
+                    .addOnSuccessListener {
+                        Log.d("CartViewModel", "SUCCESS: Đã đẩy sản phẩm '${product.title}' (x$finalQty, $variant) cho ma_tai_khoan='$userId' [cartId=$cartId]")
+                    }
+                    .addOnFailureListener { e ->
+                        Log.e("CartViewModel", "ERROR: Lỗi đẩy giỏ hàng lên Firebase", e)
+                    }
+            } catch (e: Exception) {
+                Log.e("CartViewModel", "Lỗi gọi Firestore set cart", e)
+            }
         }
     }
 
@@ -169,37 +207,43 @@ class CartViewModel : ViewModel() {
             removeFromCart(cartItem)
         } else {
             cartItem.quantity = newQty
-            val userId = auth.currentUser?.uid ?: "user_default"
-            val productId = cartItem.product.id.ifEmpty { "p_${cartItem.product.title.hashCode()}" }
-            val cartId = cartItem.ma_chi_tiet_gio_hang.ifEmpty { "cart_${userId}_$productId" }
+            getAccountId { userId ->
+                val productId = cartItem.product.id.ifEmpty { "p_${cartItem.product.title.hashCode()}" }
+                val variantKey = cartItem.selectedVariant.replace("[^a-zA-Z0-9]".toRegex(), "_")
+                val cartId = cartItem.ma_chi_tiet_gio_hang.ifEmpty { "cart_${userId}_${productId}_$variantKey" }
 
-            val cartData = hashMapOf<String, Any>(
-                "ma_chi_tiet_gio_hang" to cartId,
-                "ma_tai_khoan" to userId,
-                "ma_bien_the_san_pham" to productId,
-                "so_luong" to newQty,
-                "productId" to productId,
-                "quantity" to newQty
-            )
+                val cartData = hashMapOf<String, Any>(
+                    "ma_chi_tiet_gio_hang" to cartId,
+                    "ma_tai_khoan" to userId,
+                    "ma_bien_the_san_pham" to productId,
+                    "selectedVariant" to cartItem.selectedVariant,
+                    "customPrice" to cartItem.product.currentPrice,
+                    "so_luong" to newQty,
+                    "productId" to productId,
+                    "quantity" to newQty
+                )
 
-            db.collection("Chi_Tiet_Gio_Hang").document(cartId).set(cartData)
-            db.collection("cart_items").document(cartId).set(cartData)
-            db.collection("cart").document(cartId).set(cartData)
+                db.collection("Chi_Tiet_Gio_Hang").document(cartId).set(cartData)
+                db.collection("cart_items").document(cartId).set(cartData)
+                db.collection("cart").document(cartId).set(cartData)
+            }
         }
     }
 
     fun removeFromCart(cartItem: CartItem) {
         cartItems.remove(cartItem)
-        val userId = auth.currentUser?.uid ?: "user_default"
-        val productId = cartItem.product.id.ifEmpty { "p_${cartItem.product.title.hashCode()}" }
-        val cartId = cartItem.ma_chi_tiet_gio_hang.ifEmpty { "cart_${userId}_$productId" }
+        getAccountId { userId ->
+            val productId = cartItem.product.id.ifEmpty { "p_${cartItem.product.title.hashCode()}" }
+            val variantKey = cartItem.selectedVariant.replace("[^a-zA-Z0-9]".toRegex(), "_")
+            val cartId = cartItem.ma_chi_tiet_gio_hang.ifEmpty { "cart_${userId}_${productId}_$variantKey" }
 
-        db.collection("Chi_Tiet_Gio_Hang").document(cartId).delete()
-        db.collection("cart_items").document(cartId).delete()
-        db.collection("cart").document(cartId).delete()
-            .addOnSuccessListener {
-                Log.d("CartViewModel", "Đã xóa giỏ hàng [cartId=$cartId] khỏi Firebase")
-            }
+            db.collection("Chi_Tiet_Gio_Hang").document(cartId).delete()
+            db.collection("cart_items").document(cartId).delete()
+            db.collection("cart").document(cartId).delete()
+                .addOnSuccessListener {
+                    Log.d("CartViewModel", "Đã xóa giỏ hàng [cartId=$cartId] của ma_tai_khoan='$userId' khỏi Firebase")
+                }
+        }
     }
 
     fun clearCart() {

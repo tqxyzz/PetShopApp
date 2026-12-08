@@ -21,9 +21,9 @@ class CheckoutViewModel : ViewModel() {
     var selectedShippingOptionIndex by mutableStateOf(0) // 0: Hỏa tốc 2h
     var selectedPaymentMethodIndex by mutableStateOf(1) // 1: MoMo / ZaloPay
 
-    fun setDirectBuyNow(product: Product) {
+    fun setDirectBuyNow(product: Product, quantity: Int = 1, variant: String = "Tiêu chuẩn") {
         checkoutItems.clear()
-        checkoutItems.add(CartItem(product = product, quantity = 1, selectedVariant = "Tiêu chuẩn"))
+        checkoutItems.add(CartItem(product = product, quantity = quantity, selectedVariant = variant))
     }
 
     fun setCartCheckout(items: List<CartItem>) {
