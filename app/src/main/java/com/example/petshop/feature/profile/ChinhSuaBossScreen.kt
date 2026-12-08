@@ -789,7 +789,7 @@ fun ChinhSuaBossScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        painter = painterResource(id = R.drawable.ic_cart_add),
+                        painter = painterResource(id = R.drawable.ic_trash),
                         contentDescription = null,
                         tint = DangerText,
                         modifier = Modifier.size(18.dp)

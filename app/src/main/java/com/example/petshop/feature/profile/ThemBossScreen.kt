@@ -1,5 +1,6 @@
 package com.example.petshop.feature.profile
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,13 +20,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.petshop.R
+import com.example.petshop.data.model.PetModel
 import com.example.petshop.ui.components.PetShopTextField
 import com.example.petshop.ui.theme.*
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun ThemBossScreen(
@@ -33,6 +38,7 @@ fun ThemBossScreen(
     onPetAdded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var selectedPetType by remember { mutableStateOf("Mèo con") }
     var petName by remember { mutableStateOf("") }
     var petBreed by remember { mutableStateOf("Mèo Anh lông ngắn") }
@@ -43,6 +49,7 @@ fun ThemBossScreen(
     var activityLevel by remember { mutableStateOf("Bình thường") }
     var allergyNotes by remember { mutableStateOf("") }
     var bossPriority by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -523,22 +530,6 @@ fun ThemBossScreen(
                         Text(text = "✓ Hạt vị thịt gà", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = OnPrimaryText)
                     }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SecondarySurface).border(1.dp, BorderDivider, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        Text(text = "+ Súp thưởng tôm", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SecondarySurface).border(1.dp, BorderDivider, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        Text(text = "+ Thịt bò sấy thăng hoa", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SecondarySurface).border(1.dp, BorderDivider, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        Text(text = "+ Cá hồi áp chảo", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SecondarySurface).border(1.dp, BorderDivider, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        Text(text = "+ Cỏ mèo bạc hà", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
-                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -659,7 +650,40 @@ fun ThemBossScreen(
                 .padding(horizontal = 20.dp)
         ) {
             Button(
-                onClick = { onPetAdded() },
+                onClick = {
+                    if (petName.isBlank()) {
+                        Toast.makeText(context, "Vui lòng nhập tên bé cưng!", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    val currentUser = FirebaseAuth.getInstance().currentUser
+                    val userId = currentUser?.uid ?: "guest_user"
+                    val db = FirebaseFirestore.getInstance()
+                    val docRef = db.collection("Thong_Tin_Thu_Cung").document()
+                    val petId = docRef.id
+
+                    val pet = PetModel(
+                        ma_Thong_Tin_Thu_Cung = petId,
+                        ma_tai_khoan = userId,
+                        ten_thu_cung = petName.trim(),
+                        tuoi_thu_cung = birthDate.trim(),
+                        can_nang_thu_cung = weight.trim(),
+                        gioi_tinh_thu_cung = selectedGender,
+                        loai_thu_cung = petBreed.trim()
+                    )
+
+                    isLoading = true
+                    docRef.set(pet)
+                        .addOnSuccessListener {
+                            isLoading = false
+                            Toast.makeText(context, "Thêm hồ sơ thú cưng thành công lên Firebase!", Toast.LENGTH_SHORT).show()
+                            onPetAdded()
+                        }
+                        .addOnFailureListener { e ->
+                            isLoading = false
+                            Toast.makeText(context, "Lỗi khi lưu: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                        }
+                },
+                enabled = !isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
@@ -677,7 +701,7 @@ fun ThemBossScreen(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Hoàn tất tạo hồ sơ thú cưng",
+                        text = if (isLoading) "Đang lưu lên Firebase..." else "Hoàn tất tạo hồ sơ thú cưng",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = OnPrimaryText
