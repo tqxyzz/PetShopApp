@@ -291,10 +291,19 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToHome = {
                                         currentScreen = AppScreen.Home
                                     },
+                                    onNavigateToCart = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.Cart }
+                                    },
                                     onNavigateToCategoryProductList = { categoryTitle ->
                                         activeCategoryTitle = categoryTitle
                                         categoryProductListOrigin = AppScreen.Category
                                         currentScreen = AppScreen.CategoryProductList
+                                    },
+                                    onNavigateToProfile = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.CaNhan }
+                                    },
+                                    onNavigateToAssistant = {
+                                        currentScreen = AppScreen.Assistant
                                     }
                                 )
                             }
