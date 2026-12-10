@@ -37,6 +37,10 @@ import com.example.petshop.ui.components.QuickAddVariantBottomSheet
 import com.google.firebase.auth.FirebaseAuth
 import com.example.petshop.feature.search.ImageSearchResultScreen
 import com.example.petshop.feature.search.SearchHistoryScreen
+import com.example.petshop.feature.ai.AiChatScreen
+import com.example.petshop.feature.wishlist.WishlistScreen
+import com.example.petshop.feature.wishlist.WishlistViewModel
+import androidx.compose.runtime.collectAsState
 import com.example.petshop.feature.profile.CaNhanScreen
 import com.example.petshop.feature.profile.ChinhSuaHoSoScreen
 import com.example.petshop.feature.profile.SoDiaChiScreen
@@ -91,6 +95,8 @@ sealed class AppScreen {
     object OrderSuccess : AppScreen()
     object CaNhan : AppScreen()
     object Assistant : AppScreen()
+    object Wishlist : AppScreen()
+    object AiChat : AppScreen()
     object ChinhSuaHoSo : AppScreen()
     object SoDiaChi : AppScreen()
     object ThemDiaChi : AppScreen()
@@ -136,6 +142,9 @@ class MainActivity : ComponentActivity() {
                 var addressReturnScreen by remember { mutableStateOf<AppScreen>(AppScreen.SoDiaChi) }
                 val cartViewModel: CartViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
                 val checkoutViewModel: CheckoutViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+                val wishlistViewModel: WishlistViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+                val favoritedIds by wishlistViewModel.danhSachMaYeuThich.collectAsState()
+                var aiChatInitialPrompt by remember { mutableStateOf("") }
 
                 val checkAuthAndProceed: (() -> Unit) -> Unit = { action ->
                     if (FirebaseAuth.getInstance().currentUser == null) {
@@ -241,8 +250,15 @@ class MainActivity : ComponentActivity() {
                                         categoryProductListOrigin = AppScreen.Home
                                         currentScreen = AppScreen.CategoryProductList
                                     },
+                                    onNavigateToWishlist = {
+                                        currentScreen = AppScreen.Wishlist
+                                    },
                                     onAddToCart = { prod ->
                                         quickAddProduct = prod
+                                    },
+                                    danhSachMaYeuThich = favoritedIds,
+                                    onFavoriteToggle = { prod ->
+                                        wishlistViewModel.batTatYeuThich(prod.id)
                                     }
                                 )
                             }
@@ -280,10 +296,19 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToHome = {
                                         currentScreen = AppScreen.Home
                                     },
+                                    onNavigateToCart = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.Cart }
+                                    },
                                     onNavigateToCategoryProductList = { categoryTitle ->
                                         activeCategoryTitle = categoryTitle
                                         categoryProductListOrigin = AppScreen.Category
                                         currentScreen = AppScreen.CategoryProductList
+                                    },
+                                    onNavigateToProfile = {
+                                        checkAuthAndProceed { currentScreen = AppScreen.CaNhan }
+                                    },
+                                    onNavigateToAssistant = {
+                                        currentScreen = AppScreen.Assistant
                                     }
                                 )
                             }
@@ -319,26 +344,43 @@ class MainActivity : ComponentActivity() {
                             }
                             is AppScreen.CameraScan -> {
                                 CameraScanScreen(
-                                    onBack = { currentScreen = AppScreen.SearchHistory }
+                                    onBack = { currentScreen = AppScreen.SearchHistory },
+                                    onClose = { currentScreen = AppScreen.Home },
+                                    onNavigateToHistory = { currentScreen = AppScreen.SearchHistory },
+                                    onCapture = { currentScreen = AppScreen.ImageSearchResult }
                                 )
                             }
                             is AppScreen.ImageSearchResult -> {
                                 ImageSearchResultScreen(
                                     searchQuery = activeSearchQuery,
                                     onBack = { currentScreen = AppScreen.SearchHistory },
+                                    onNavigateToCameraScan = { currentScreen = AppScreen.CameraScan },
+                                    onNavigateToCart = { checkAuthAndProceed { currentScreen = AppScreen.Cart } },
+                                    onNavigateToProfile = { checkAuthAndProceed { currentScreen = AppScreen.CaNhan } },
                                     onProductClick = { prod ->
                                         selectedProduct = prod
                                         productDetailOrigin = AppScreen.ImageSearchResult
                                         currentScreen = AppScreen.ProductDetail
                                     },
                                     onAddToCart = { prod ->
-                                        quickAddProduct = prod
+                                        cartViewModel.addToCart(prod)
+                                        android.widget.Toast.makeText(this@MainActivity, "Đã thêm vào giỏ hàng", android.widget.Toast.LENGTH_SHORT).show()
+                                    },
+                                    danhSachMaYeuThich = favoritedIds,
+                                    onFavoriteToggle = { prod ->
+                                        wishlistViewModel.batTatYeuThich(prod.id)
                                     }
                                 )
                             }
                             is AppScreen.ProductDetail -> {
                                 ProductDetailScreen(
                                     product = selectedProduct,
+                                    isFavorite = selectedProduct != null && favoritedIds.contains(selectedProduct!!.id),
+                                    onFavoriteToggle = {
+                                        if (selectedProduct != null) {
+                                            wishlistViewModel.batTatYeuThich(selectedProduct!!.id)
+                                        }
+                                    },
                                     onBack = {
                                         currentScreen = productDetailOrigin
                                     },
@@ -494,8 +536,49 @@ class MainActivity : ComponentActivity() {
                                     onBack = { currentScreen = AppScreen.Home },
                                     onNavigateToHome = { currentScreen = AppScreen.Home },
                                     onNavigateToCategory = { currentScreen = AppScreen.Category },
-                                    onNavigateToProfile = { currentScreen = AppScreen.CaNhan },
+                                    onNavigateToChat = { prompt ->
+                                        aiChatInitialPrompt = prompt
+                                        currentScreen = AppScreen.AiChat
+                                    },
+                                    onNavigateToProfile = { checkAuthAndProceed { currentScreen = AppScreen.CaNhan } },
                                     onNavigateToNotification = { currentScreen = AppScreen.ThongBao }
+                                )
+                            }
+                            is AppScreen.AiChat -> {
+                                AiChatScreen(
+                                    initialPrompt = aiChatInitialPrompt,
+                                    onBack = { currentScreen = AppScreen.Assistant },
+                                    onNavigateToProductDetail = { prodId ->
+                                        val foundProd = com.example.petshop.data.model.sampleProducts.find { it.id == prodId }
+                                        if (foundProd != null) {
+                                            selectedProduct = foundProd
+                                            productDetailOrigin = AppScreen.AiChat
+                                            currentScreen = AppScreen.ProductDetail
+                                        }
+                                    },
+                                    onAddToCart = { prodId ->
+                                        val foundProd = com.example.petshop.data.model.sampleProducts.find { it.id == prodId }
+                                        if (foundProd != null) {
+                                            cartViewModel.addToCart(foundProd)
+                                        }
+                                    }
+                                )
+                            }
+                            is AppScreen.Wishlist -> {
+                                WishlistScreen(
+                                    onBack = { currentScreen = AppScreen.Home },
+                                    onNavigateToCart = { currentScreen = AppScreen.Cart },
+                                    onNavigateToSearch = { currentScreen = AppScreen.SearchHistory },
+                                    onNavigateToProfile = { checkAuthAndProceed { currentScreen = AppScreen.CaNhan } },
+                                    onNavigateToProductDetail = { prod ->
+                                        selectedProduct = prod
+                                        productDetailOrigin = AppScreen.Wishlist
+                                        currentScreen = AppScreen.ProductDetail
+                                    },
+                                    onAddToCart = { prod ->
+                                        cartViewModel.addToCart(prod)
+                                    },
+                                    wishlistViewModel = wishlistViewModel
                                 )
                             }
                             is AppScreen.AllOrders -> {
