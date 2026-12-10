@@ -52,6 +52,7 @@ import com.example.petshop.ui.theme.SecondarySoftText
 import com.example.petshop.ui.theme.SecondarySurface
 import com.example.petshop.ui.theme.SecondaryText
 import com.example.petshop.ui.theme.SuccessBg
+import com.example.petshop.feature.checkout.CheckoutViewModel
 import com.example.petshop.ui.theme.SuccessText
 
 @Composable
@@ -60,9 +61,14 @@ fun CartScreen(
     onNavigateToVoucherSelect: () -> Unit = {},
     onNavigateToCheckout: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
-    viewModel: CartViewModel = viewModel()
+    viewModel: CartViewModel = viewModel(),
+    checkoutViewModel: CheckoutViewModel = viewModel()
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val cartItems = viewModel.cartItems
+    val selectedItems = cartItems.filter { it.isSelected }
+    val allSelected = cartItems.isNotEmpty() && cartItems.all { it.isSelected }
+
     val subtotal = viewModel.calculateSubtotal()
     val discount = viewModel.calculateDiscount()
     val shippingFee = viewModel.calculateShippingFee()
@@ -93,26 +99,30 @@ fun CartScreen(
                                 modifier = Modifier
                                     .size(22.dp)
                                     .clip(CircleShape)
-                                    .background(AdminMaroon),
+                                    .background(if (allSelected) AdminMaroon else Color.Transparent)
+                                    .border(1.dp, if (allSelected) AdminMaroon else BorderDivider, CircleShape)
+                                    .clickable { viewModel.toggleSelectAll(!allSelected) },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_check),
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
-                                )
+                                if (allSelected) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_check),
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = "Tất cả ",
+                                        text = "Đã chọn ",
                                         fontSize = 12.sp,
                                         color = SecondaryText
                                     )
                                     Text(
-                                        text = "(${cartItems.size})",
+                                        text = "(${selectedItems.size}/${cartItems.size})",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = SecondaryText
@@ -145,16 +155,23 @@ fun CartScreen(
                             modifier = Modifier
                                 .height(48.dp)
                                 .clip(RoundedCornerShape(24.dp))
-                                .background(AdminMaroon)
-                                .clickable { onNavigateToCheckout() }
+                                .background(if (selectedItems.isNotEmpty()) AdminMaroon else SecondarySoft)
+                                .clickable {
+                                    if (selectedItems.isEmpty()) {
+                                        android.widget.Toast.makeText(context, "Vui lòng chọn ít nhất 1 sản phẩm để mua!", android.widget.Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        checkoutViewModel.setCartCheckout(selectedItems)
+                                        onNavigateToCheckout()
+                                    }
+                                }
                                 .padding(horizontal = 24.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Mua hàng (${cartItems.size}) ➔",
+                                text = "Mua hàng (${selectedItems.size}) ➔",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = if (selectedItems.isNotEmpty()) Color.White else SecondarySoftText
                             )
                         }
                     }
@@ -366,24 +383,30 @@ fun CartScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { viewModel.toggleSelectAll(!allSelected) }
+                    ) {
                         Box(
                             modifier = Modifier
                                 .size(20.dp)
                                 .clip(CircleShape)
-                                .background(AdminMaroon),
+                                .background(if (allSelected) AdminMaroon else Color.Transparent)
+                                .border(1.dp, if (allSelected) AdminMaroon else BorderDivider, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_check),
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(12.dp)
-                            )
+                            if (allSelected) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_check),
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Tất cả sản phẩm (${cartItems.size} món)",
+                            text = "Chọn tất cả (${cartItems.size} món)",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryText
@@ -475,6 +498,7 @@ fun CartScreen(
                         cartItems.forEachIndexed { index, item ->
                             DynamicCartItemRow(
                                 item = item,
+                                onToggleSelect = { viewModel.toggleItemSelection(item) },
                                 onQtyIncrease = { viewModel.updateQuantity(item, item.quantity + 1) },
                                 onQtyDecrease = { viewModel.updateQuantity(item, item.quantity - 1) },
                                 onDelete = { viewModel.removeFromCart(item) }
@@ -715,6 +739,7 @@ fun CartScreen(
 @Composable
 fun DynamicCartItemRow(
     item: CartItem,
+    onToggleSelect: () -> Unit = {},
     onQtyIncrease: () -> Unit,
     onQtyDecrease: () -> Unit,
     onDelete: () -> Unit
@@ -723,17 +748,21 @@ fun DynamicCartItemRow(
         Row(verticalAlignment = Alignment.Top) {
             Box(
                 modifier = Modifier
-                    .size(18.dp)
+                    .size(20.dp)
                     .clip(CircleShape)
-                    .background(AdminMaroon),
+                    .background(if (item.isSelected) AdminMaroon else Color.Transparent)
+                    .border(1.dp, if (item.isSelected) AdminMaroon else BorderDivider, CircleShape)
+                    .clickable { onToggleSelect() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_check),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(10.dp)
-                )
+                if (item.isSelected) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_check),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))

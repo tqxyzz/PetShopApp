@@ -21,12 +21,14 @@ data class CartItem(
     val product: Product,
     var quantity: Int = 1,
     var selectedVariant: String = "Tiêu chuẩn",
-    val ma_chi_tiet_gio_hang: String = ""
+    val ma_chi_tiet_gio_hang: String = "",
+    val isSelected: Boolean = true
 )
 
 class CartViewModel : ViewModel() {
     val cartItems = mutableStateListOf<CartItem>()
     var isUsePoints by mutableStateOf(true)
+    var selectedVoucherDiscount by mutableStateOf(30000)
     var isLoading by mutableStateOf(false)
 
     private val db: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
@@ -252,15 +254,26 @@ class CartViewModel : ViewModel() {
         cartItems.clear()
     }
 
+    fun toggleItemSelection(item: CartItem) {
+        val index = cartItems.indexOf(item)
+        if (index != -1) {
+            cartItems[index] = item.copy(isSelected = !item.isSelected)
+        }
+    }
+
+    fun toggleSelectAll(selectAll: Boolean) {
+        for (i in cartItems.indices) {
+            cartItems[i] = cartItems[i].copy(isSelected = selectAll)
+        }
+    }
+
     fun calculateSubtotal(): Int {
-        return cartItems.sumOf { parsePrice(it.product.currentPrice) * it.quantity }
+        val selected = cartItems.filter { it.isSelected }
+        return selected.sumOf { parsePrice(it.product.currentPrice) * it.quantity }
     }
 
     fun calculateDiscount(): Int {
-        var discount = 30000
-        if (isUsePoints) {
-            discount += 15000
-        }
+        val discount = selectedVoucherDiscount + (if (isUsePoints) 15000 else 0)
         return discount
     }
 
