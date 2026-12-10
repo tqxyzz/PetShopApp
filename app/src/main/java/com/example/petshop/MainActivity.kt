@@ -267,6 +267,11 @@ class MainActivity : ComponentActivity() {
                                     onBack = {
                                         currentScreen = AppScreen.Home
                                     },
+                                    onProductClick = { prod ->
+                                        selectedProduct = prod
+                                        productDetailOrigin = AppScreen.FlashSale
+                                        currentScreen = AppScreen.ProductDetail
+                                    },
                                     onAddToCart = { prod ->
                                         quickAddProduct = prod
                                     }
@@ -312,6 +317,11 @@ class MainActivity : ComponentActivity() {
                                     categoryTitle = activeCategoryTitle,
                                     onBack = {
                                         currentScreen = categoryProductListOrigin
+                                    },
+                                    onProductClick = { prod ->
+                                        selectedProduct = prod
+                                        productDetailOrigin = AppScreen.CategoryProductList
+                                        currentScreen = AppScreen.ProductDetail
                                     },
                                     onAddToCart = { prod ->
                                         quickAddProduct = prod
@@ -400,7 +410,10 @@ class MainActivity : ComponentActivity() {
                             }
                             is AppScreen.VoucherPetPoints -> {
                                 VoucherPetPointsScreen(
-                                    onBack = { currentScreen = AppScreen.Cart }
+                                    onBack = { currentScreen = AppScreen.Cart },
+                                    onConfirm = { currentScreen = AppScreen.Cart },
+                                    cartViewModel = cartViewModel,
+                                    checkoutViewModel = checkoutViewModel
                                 )
                             }
                             is AppScreen.ShippingAddress -> {
@@ -418,14 +431,28 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             is AppScreen.PaymentMethod -> {
+                                val context = androidx.compose.ui.platform.LocalContext.current
                                 PaymentMethodScreen(
                                     onBack = { currentScreen = AppScreen.ShippingAddress },
-                                    onPlaceOrder = { currentScreen = AppScreen.OrderSuccess }
+                                    onPlaceOrder = {
+                                        checkoutViewModel.placeOrder(
+                                            onSuccess = { _ ->
+                                                currentScreen = AppScreen.OrderSuccess
+                                            },
+                                            onError = { err ->
+                                                android.widget.Toast.makeText(context, "Lỗi đặt hàng: $err", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        )
+                                    }
                                 )
                             }
                             is AppScreen.OrderSuccess -> {
                                 OrderSuccessScreen(
-                                    onNavigateToHome = { currentScreen = AppScreen.Home }
+                                    onBack = { currentScreen = AppScreen.Home },
+                                    onNavigateToHome = { currentScreen = AppScreen.Home },
+                                    onNavigateToProfile = { currentScreen = AppScreen.CaNhan },
+                                    onTrackOrder = { currentScreen = AppScreen.PendingOrders },
+                                    viewModel = checkoutViewModel
                                 )
                             }
                             is AppScreen.CaNhan -> {
