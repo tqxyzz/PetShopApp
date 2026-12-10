@@ -49,12 +49,98 @@ class CheckoutViewModel : ViewModel() {
         }
     }
 
+    var selectedVoucherDiscount by mutableStateOf(30000)
+    var isUsePoints by mutableStateOf(true)
+
     fun calculateDiscount(): Int {
-        return 30000 + 15000 // Voucher + Pet Points
+        val discount = selectedVoucherDiscount + (if (isUsePoints) 15000 else 0)
+        return discount
     }
 
     fun calculateTotalPayment(): Int {
         val total = calculateSubtotal() - calculateDiscount() + calculateShippingFee()
         return if (total < 0) 0 else total
+    }
+
+    var createdOrderId by mutableStateOf("#AVO-982415")
+
+    fun placeOrder(
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+
+        com.example.petshop.utils.UserAccountUtils.fetchCurrentAccountId { userId ->
+            val timestamp = System.currentTimeMillis()
+            val orderId = "ord_$timestamp"
+            createdOrderId = "#AVO-${timestamp.toString().takeLast(6)}"
+            val totalPaymentStr = CartViewModel.formatPrice(calculateTotalPayment())
+            val currentDate = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
+            val paymentMethodName = when (selectedPaymentMethodIndex) {
+                0 -> "COD"
+                1 -> "MoMo / ZaloPay"
+                2 -> "Thẻ ATM / VietQR"
+                3 -> "Thẻ Quốc Tế"
+                else -> "Ví PetPay"
+            }
+
+            val orderData = hashMapOf<String, Any>(
+                "ma_don_hang" to orderId,
+                "ma_tai_khoan" to userId,
+                "ten_nguoi_nhan" to recipientName,
+                "SDT_nguoi_nhan" to recipientPhone,
+                "dia_chi_giao_hang" to fullAddress,
+                "tong_tien_don_hang" to totalPaymentStr,
+                "trang_thai_don_hang" to "Chờ duyệt",
+                "ngay_dat_hang" to currentDate,
+                "phuong_thuc_thanh_toan" to paymentMethodName,
+                "shipper_note" to shipperNote
+            )
+
+            val batch = db.batch()
+            val orderRef = db.collection("orders").document(orderId)
+            batch.set(orderRef, orderData)
+
+            checkoutItems.forEachIndexed { index, item ->
+                val itemId = "ord_item_${orderId}_${index + 1}"
+                val productId = item.product.id.ifEmpty { "p_${item.product.title.hashCode()}" }
+                val itemData = hashMapOf<String, Any>(
+                    "ma_chi_tiet_don_hang" to itemId,
+                    "ma_don_hang" to orderId,
+                    "ma_bien_the_san_pham" to productId,
+                    "ten_san_pham" to item.product.title,
+                    "thuong_hieu" to item.product.brand,
+                    "hinh_anh" to item.product.imageUrl,
+                    "selectedVariant" to item.selectedVariant,
+                    "so_luong_don_hang" to item.quantity,
+                    "gia_don_hang" to item.product.currentPrice
+                )
+                val itemRef = db.collection("order_items").document(itemId)
+                batch.set(itemRef, itemData)
+            }
+
+            batch.commit()
+                .addOnSuccessListener {
+                    // Remove purchased items from cart in Firestore
+                    checkoutItems.forEach { item ->
+                        if (item.ma_chi_tiet_gio_hang.isNotEmpty()) {
+                            db.collection("Chi_Tiet_Gio_Hang").document(item.ma_chi_tiet_gio_hang).delete()
+                            db.collection("cart_items").document(item.ma_chi_tiet_gio_hang).delete()
+                            db.collection("cart").document(item.ma_chi_tiet_gio_hang).delete()
+                        } else {
+                            val productId = item.product.id.ifEmpty { "p_${item.product.title.hashCode()}" }
+                            val variantKey = item.selectedVariant.replace("[^a-zA-Z0-9]".toRegex(), "_")
+                            val cartId = "cart_${userId}_${productId}_$variantKey"
+                            db.collection("Chi_Tiet_Gio_Hang").document(cartId).delete()
+                            db.collection("cart_items").document(cartId).delete()
+                            db.collection("cart").document(cartId).delete()
+                        }
+                    }
+                    onSuccess(createdOrderId)
+                }
+                .addOnFailureListener { e ->
+                    onError(e.localizedMessage ?: "Lỗi đặt hàng")
+                }
+        }
     }
 }

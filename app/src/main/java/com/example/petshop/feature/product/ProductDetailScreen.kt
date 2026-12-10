@@ -30,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.petshop.R
 import com.example.petshop.data.model.Product
+import com.example.petshop.data.model.VoucherDetail
+import com.google.firebase.firestore.FirebaseFirestore
 import com.example.petshop.feature.cart.CartViewModel
 import com.example.petshop.ui.theme.AdminMaroon
 import com.example.petshop.ui.theme.BorderDivider
@@ -88,21 +92,46 @@ fun ProductDetailScreen(
 ) {
     var selectedWeightIndex by remember { mutableStateOf(1) } // 1: Túi 2kg
 
+    var productVouchers by remember { mutableStateOf<List<VoucherDetail>>(emptyList()) }
+
+    LaunchedEffect(product?.brand, product?.category) {
+        val db = FirebaseFirestore.getInstance()
+        db.collection("promotions")
+            .get()
+            .addOnSuccessListener { result ->
+                val list = result.documents.mapNotNull { doc ->
+                    doc.toObject(VoucherDetail::class.java)?.copy(id = doc.id)
+                }
+                val brand = product?.brand?.lowercase() ?: ""
+                val filtered = list.filter { v ->
+                    val badge1 = v.badge1.lowercase()
+                    val title = v.title.lowercase()
+                    val subtitle = v.subtitle.lowercase()
+                    badge1.contains("toàn sàn") ||
+                    badge1.contains("vận chuyển") ||
+                    (brand.isNotEmpty() && (badge1.contains(brand) || title.contains(brand) || subtitle.contains(brand)))
+                }
+                productVouchers = if (filtered.isNotEmpty()) filtered else list.take(3)
+            }
+    }
+
     var activeSheetAction by remember { mutableStateOf(DetailSheetAction.NONE) }
     var sheetQuantity by remember { mutableStateOf(1) }
     var sheetSelectedVariantIndex by remember { mutableStateOf(1) }
 
     val variantOptions = listOf("Túi 400g", "Túi 2kg Tiêu chuẩn", "Bao Lớn 10kg")
 
-    val titleText = product?.title?.ifEmpty { null } ?: "Thức ăn hạt Royal Canin Kitten cho mèo con từ 4 đến 12 tháng tuổi – Túi 2kg Dinh dưỡng toàn diện"
-    val brandText = product?.brand?.ifEmpty { null } ?: "Royal Canin (Pháp)"
-    val currentPriceText = product?.currentPrice?.ifEmpty { null } ?: "385.000đ"
-    val oldPriceText = product?.oldPrice?.ifEmpty { null } ?: "490.000đ"
-    val discountText = product?.discountPercent?.ifEmpty { null } ?: "-21%"
-    val ratingVal = if (product != null && product.rating > 0.0) "${product.rating}" else "4.9"
-    val soldCountText = product?.soldCount?.ifEmpty { null } ?: "5.4k"
-    val badgeText = product?.badge ?: "Bán chạy #1"
+    val titleText = product?.title?.takeIf { it.isNotBlank() } ?: "Sản phẩm thú cưng chính hãng"
+    val brandText = product?.brand?.takeIf { it.isNotBlank() } ?: "PetShop Official"
+    val currentPriceText = product?.currentPrice?.takeIf { it.isNotBlank() } ?: "0đ"
+    val oldPriceText = product?.oldPrice ?: ""
+    val discountText = product?.discountPercent ?: ""
+    val ratingVal = if (product != null && product.rating > 0.0) "${product.rating}" else "5.0"
+    val soldCountText = product?.soldCount?.takeIf { it.isNotBlank() } ?: "0"
+    val badgeText = product?.badge ?: "Chính hãng"
     val imageUrl = product?.imageUrl ?: ""
+    val categoryText = product?.category?.takeIf { it.isNotBlank() } ?: "Thức ăn & Phụ kiện"
+    val petTypeText = if (product?.petType == "dog") "Chó 🐶" else "Mèo 🐱"
 
     val (price400g, price2kg, price10kg) = remember(currentPriceText) {
         calculateVariantPrices(currentPriceText)
@@ -475,15 +504,42 @@ fun ProductDetailScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "$ratingVal ⭐⭐⭐⭐⭐ (2.1k đánh giá)",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFB45309)
-                    )
-                    Text(text = " • Đã bán $soldCountText", fontSize = 12.sp, color = MutedText)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "$ratingVal ⭐⭐⭐⭐⭐",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFB45309)
+                        )
+                        Text(text = " • Đã bán $soldCountText", fontSize = 12.sp, color = MutedText)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(SecondarySurface)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = petTypeText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryText
+                        )
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Danh mục: $categoryText",
+                    fontSize = 12.sp,
+                    color = MutedText
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -555,6 +611,90 @@ fun ProductDetailScreen(
                             sheetSelectedVariantIndex = 2
                         }
                     )
+                }
+            }
+
+            if (productVouchers.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(CardSurface)
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_wallet),
+                                contentDescription = null,
+                                tint = PrimaryCTA,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Mã giảm giá & Ưu đãi áp dụng",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryText
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(productVouchers) { voucher ->
+                            Box(
+                                modifier = Modifier
+                                    .width(220.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(SecondarySurface)
+                                    .border(1.dp, BorderDivider, RoundedCornerShape(14.dp))
+                                    .padding(12.dp)
+                            ) {
+                                Column(horizontalAlignment = Alignment.Start) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(text = voucher.iconEmoji, fontSize = 20.sp)
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(PrimaryCTA)
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(text = voucher.badge1, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = voucher.title,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PrimaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = voucher.subtitle,
+                                        fontSize = 11.sp,
+                                        color = MutedText,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
