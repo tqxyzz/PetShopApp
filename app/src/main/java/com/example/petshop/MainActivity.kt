@@ -334,20 +334,31 @@ class MainActivity : ComponentActivity() {
                             }
                             is AppScreen.CameraScan -> {
                                 CameraScanScreen(
-                                    onBack = { currentScreen = AppScreen.SearchHistory }
+                                    onBack = { currentScreen = AppScreen.SearchHistory },
+                                    onClose = { currentScreen = AppScreen.Home },
+                                    onNavigateToHistory = { currentScreen = AppScreen.SearchHistory },
+                                    onCapture = { currentScreen = AppScreen.ImageSearchResult }
                                 )
                             }
                             is AppScreen.ImageSearchResult -> {
                                 ImageSearchResultScreen(
                                     searchQuery = activeSearchQuery,
                                     onBack = { currentScreen = AppScreen.SearchHistory },
+                                    onNavigateToCameraScan = { currentScreen = AppScreen.CameraScan },
+                                    onNavigateToCart = { checkAuthAndProceed { currentScreen = AppScreen.Cart } },
+                                    onNavigateToProfile = { checkAuthAndProceed { currentScreen = AppScreen.CaNhan } },
                                     onProductClick = { prod ->
                                         selectedProduct = prod
                                         productDetailOrigin = AppScreen.ImageSearchResult
                                         currentScreen = AppScreen.ProductDetail
                                     },
                                     onAddToCart = { prod ->
-                                        quickAddProduct = prod
+                                        cartViewModel.addToCart(prod)
+                                        android.widget.Toast.makeText(this@MainActivity, "Đã thêm vào giỏ hàng", android.widget.Toast.LENGTH_SHORT).show()
+                                    },
+                                    danhSachMaYeuThich = favoritedIds,
+                                    onFavoriteToggle = { prod ->
+                                        wishlistViewModel.batTatYeuThich(prod.id)
                                     }
                                 )
                             }
