@@ -214,7 +214,7 @@ fun DoiMatKhauScreen(
                 PetShopTextField(
                     value = currentPassword,
                     onValueChange = { /* Read only from database */ },
-                    label = "Mật khẩu hiện tại (Từ Database)",
+                    label = "Mật khẩu hiện tại",
                     placeholder = "Đang tải...",
                     isPassword = true
                 )

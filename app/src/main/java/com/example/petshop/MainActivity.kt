@@ -46,7 +46,6 @@ import com.example.petshop.feature.profile.ChiTietBossScreen
 import com.example.petshop.feature.profile.ChinhSuaBossScreen
 import com.example.petshop.feature.profile.DanhSachBossScreen
 import com.example.petshop.feature.profile.ThemBossScreen
-import com.example.petshop.feature.profile.HangThanhVienScreen
 import com.example.petshop.feature.profile.ViPetPointsScreen
 import com.example.petshop.feature.profile.LichSuPetPointsScreen
 import com.example.petshop.feature.profile.TrungTamTroGiupScreen
@@ -57,6 +56,7 @@ import com.example.petshop.feature.profile.NgoaiTuyenScreen
 import com.example.petshop.feature.profile.ThongBaoScreen
 import com.example.petshop.feature.profile.PhuongThucThanhToanScreen
 import com.example.petshop.feature.ai.AiAssistantHubScreen
+import com.example.petshop.feature.ai.ExpertConsultationChatScreen
 import com.example.petshop.feature.order.AllOrdersScreen
 import com.example.petshop.feature.order.PendingOrdersScreen
 import com.example.petshop.feature.order.PreparingOrdersScreen
@@ -88,6 +88,7 @@ sealed class AppScreen {
     object OrderSuccess : AppScreen()
     object CaNhan : AppScreen()
     object Assistant : AppScreen()
+    data class SupportChat(val initialQuery: String = "") : AppScreen()
     object ChinhSuaHoSo : AppScreen()
     object SoDiaChi : AppScreen()
     object ThemDiaChi : AppScreen()
@@ -97,7 +98,6 @@ sealed class AppScreen {
     object ChinhSuaBoss : AppScreen()
     object DanhSachBoss : AppScreen()
     object ThemBoss : AppScreen()
-    object HangThanhVien : AppScreen()
     object ViPetPoints : AppScreen()
     object LichSuPetPoints : AppScreen()
     object TrungTamTroGiup : AppScreen()
@@ -131,7 +131,6 @@ class MainActivity : ComponentActivity() {
                 var categoryProductListOrigin by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
                 var addressReturnScreen by remember { mutableStateOf<AppScreen>(AppScreen.SoDiaChi) }
                 val cartViewModel: CartViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-                val checkoutViewModel: CheckoutViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 
                 val checkAuthAndProceed: (() -> Unit) -> Unit = { action ->
                     if (FirebaseAuth.getInstance().currentUser == null) {
@@ -265,6 +264,12 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToHome = {
                                         currentScreen = AppScreen.Home
                                     },
+                                    onNavigateToProfile = {
+                                        currentScreen = AppScreen.CaNhan
+                                    },
+                                    onNavigateToAssistant = {
+                                        currentScreen = AppScreen.Assistant
+                                    },
                                     onNavigateToCategoryProductList = { categoryTitle ->
                                         activeCategoryTitle = categoryTitle
                                         categoryProductListOrigin = AppScreen.Category
@@ -375,9 +380,6 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToPetList = {
                                         currentScreen = AppScreen.DanhSachBoss
                                     },
-                                    onNavigateToMembership = {
-                                        currentScreen = AppScreen.HangThanhVien
-                                    },
                                     onNavigateToPetPoints = {
                                         currentScreen = AppScreen.ViPetPoints
                                     },
@@ -441,6 +443,14 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToCategory = { currentScreen = AppScreen.Category },
                                     onNavigateToProfile = { currentScreen = AppScreen.CaNhan },
                                     onNavigateToNotification = { currentScreen = AppScreen.ThongBao }
+                                )
+                            }
+                            is AppScreen.SupportChat -> {
+                                ExpertConsultationChatScreen(
+                                    onBack = { currentScreen = AppScreen.TrungTamTroGiup },
+                                    initialQuery = (currentScreen as AppScreen.SupportChat).initialQuery,
+                                    onNavigateToCart = { checkAuthAndProceed { currentScreen = AppScreen.Cart } },
+                                    onNavigateToReturns = { currentScreen = AppScreen.ReturnsOrders }
                                 )
                             }
                             is AppScreen.AllOrders -> {
@@ -584,13 +594,6 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             }
-                            is AppScreen.HangThanhVien -> {
-                                HangThanhVienScreen(
-                                    onBack = {
-                                        currentScreen = AppScreen.CaNhan
-                                    }
-                                )
-                            }
                             is AppScreen.ViPetPoints -> {
                                 ViPetPointsScreen(
                                     onBack = {
@@ -629,6 +632,12 @@ class MainActivity : ComponentActivity() {
                                 TrungTamTroGiupScreen(
                                     onBack = {
                                         currentScreen = AppScreen.CaNhan
+                                    },
+                                    onNavigateToChat = {
+                                        currentScreen = AppScreen.SupportChat("")
+                                    },
+                                    onStartChatWithQuery = { query ->
+                                        currentScreen = AppScreen.SupportChat(query)
                                     }
                                 )
                             }

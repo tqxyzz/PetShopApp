@@ -74,20 +74,20 @@ fun ReviewsScreen(
             .fillMaxSize()
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(CardSurface)
                     .border(1.dp, BorderDivider, CircleShape)
@@ -96,32 +96,32 @@ fun ReviewsScreen(
             ) {
                 Text(
                     text = "‹",
-                    fontSize = 28.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 2.dp)
                 )
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "Đơn hàng của tôi",
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText
                 )
                 Text(
                     text = "Chia sẻ trải nghiệm cùng cộng đồng",
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = MutedText
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(SecondarySoft)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -138,28 +138,28 @@ fun ReviewsScreen(
             onNavigateToTab = onNavigateToTab
         )
 
-        // Sub-tabs: Chờ đánh giá / Đã đánh giá
+        // Sub-tabs: Chờ đánh giá / Đã đánh giá (Standardized height 40.dp, rounded 12.dp, spacing 8.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf("Chờ đánh giá", "Đã đánh giá").forEach { subTab ->
                 val isSel = reviewTab == subTab
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(if (isSel) PrimaryCTA else SecondarySurface)
-                        .border(1.dp, if (isSel) PrimaryCTA else BorderDivider, RoundedCornerShape(16.dp))
+                        .border(1.dp, if (isSel) PrimaryCTA else BorderDivider, RoundedCornerShape(12.dp))
                         .clickable { reviewTab = subTab },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = subTab,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isSel) OnPrimaryText else SecondaryText
                     )
@@ -171,7 +171,7 @@ fun ReviewsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(40.dp),
+                    .padding(30.dp),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator(color = PrimaryCTA)
@@ -181,33 +181,33 @@ fun ReviewsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                        .clip(RoundedCornerShape(24.dp))
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                        .clip(RoundedCornerShape(18.dp))
                         .background(CardSurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                        .padding(36.dp),
+                        .border(1.dp, BorderDivider, RoundedCornerShape(18.dp))
+                        .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_star),
                             contentDescription = null,
                             tint = MutedText,
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(32.dp)
                         )
                         Text(
                             text = "Chưa có đơn hàng nào cần đánh giá",
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryText
                         )
                         Text(
                             text = "Các đơn hàng đã giao thành công sẽ hiển thị ở đây để bạn đánh giá nhận xu Pet Points.",
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             color = MutedText,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
@@ -218,33 +218,33 @@ fun ReviewsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                            .clip(RoundedCornerShape(24.dp))
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                            .clip(RoundedCornerShape(18.dp))
                             .background(CardSurface)
-                            .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                            .padding(18.dp)
+                            .border(1.dp, BorderDivider, RoundedCornerShape(18.dp))
+                            .padding(14.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(text = "Đơn ${order["id"]}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
-                                Text(text = order["date"].toString(), fontSize = 12.sp, color = MutedText)
+                                Text(text = "Đơn ${order["id"]}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
+                                Text(text = order["date"].toString(), fontSize = 11.sp, color = MutedText)
                             }
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(text = "Chất lượng sản phẩm", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
+                                Text(text = "Chất lượng sản phẩm", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     repeat(5) { starIndex ->
                                         Text(
                                             text = "★",
-                                            fontSize = 20.sp,
+                                            fontSize = 18.sp,
                                             color = if (starIndex < rating) Color(0xFFFFB800) else MutedText,
                                             modifier = Modifier.clickable { rating = starIndex + 1 }
                                         )
@@ -266,10 +266,10 @@ fun ReviewsScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(10.dp))
                                         .background(SecondarySurface)
                                         .clickable { Toast.makeText(context, "Chọn ảnh minh chứng", Toast.LENGTH_SHORT).show() }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Icon(
@@ -278,17 +278,17 @@ fun ReviewsScreen(
                                             tint = PrimaryCTA,
                                             modifier = Modifier.size(14.dp)
                                         )
-                                        Text(text = "Thêm ảnh", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryCTA)
+                                        Text(text = "Thêm ảnh", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PrimaryCTA)
                                     }
                                 }
 
                                 Button(
                                     onClick = { Toast.makeText(context, "Đã gửi đánh giá thành công! +50 Pet Points", Toast.LENGTH_SHORT).show() },
-                                    modifier = Modifier.height(42.dp),
-                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.height(40.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryCTA)
                                 ) {
-                                    Text(text = "Gửi đánh giá", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = OnPrimaryText)
+                                    Text(text = "Gửi đánh giá", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = OnPrimaryText)
                                 }
                             }
                         }

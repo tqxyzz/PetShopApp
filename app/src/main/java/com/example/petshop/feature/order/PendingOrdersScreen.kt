@@ -5,11 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -21,13 +20,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.petshop.R
-import com.example.petshop.ui.components.PetShopTextField
 import com.example.petshop.ui.theme.*
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -74,20 +74,20 @@ fun PendingOrdersScreen(
             .fillMaxSize()
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         // Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(CardSurface)
                     .border(1.dp, BorderDivider, CircleShape)
@@ -96,32 +96,32 @@ fun PendingOrdersScreen(
             ) {
                 Text(
                     text = "‹",
-                    fontSize = 28.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 2.dp)
                 )
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "Đơn hàng của tôi",
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText
                 )
                 Text(
                     text = "Đơn hàng đang chờ cửa hàng xác nhận",
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = MutedText
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(SecondarySoft)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -133,32 +133,69 @@ fun PendingOrdersScreen(
             }
         }
 
-        // Horizontal Category Tabs (LazyRow to prevent spacing issues)
+        // Horizontal Category Tabs
         OrderCategoryTabs(
             selectedTab = "Chờ duyệt",
             onNavigateToTab = onNavigateToTab
         )
 
-        // Search Bar
+        Spacer(modifier = Modifier.height(2.dp))
+
+        // Compact Search Bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
         ) {
-            PetShopTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                label = "",
-                placeholder = "Tìm theo mã đơn hoặc tên sản phẩm...",
-                leadingIconRes = R.drawable.ic_filter
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(CardSurface)
+                    .border(1.dp, BorderDivider, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_filter),
+                    contentDescription = "Search",
+                    tint = MutedText,
+                    modifier = Modifier.size(18.dp)
+                )
+
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = "Tìm theo mã đơn hoặc tên sản phẩm...",
+                            fontSize = 13.sp,
+                            color = PlaceholderText
+                        )
+                    }
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = PrimaryText
+                        ),
+                        cursorBrush = SolidColor(PrimaryText),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
         }
+
+        Spacer(modifier = Modifier.height(4.dp))
 
         if (isLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(40.dp),
+                    .padding(30.dp),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator(color = PrimaryCTA)
@@ -167,33 +204,33 @@ fun PendingOrdersScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                    .clip(RoundedCornerShape(24.dp))
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(CardSurface)
-                    .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                    .padding(36.dp),
+                    .border(1.dp, BorderDivider, RoundedCornerShape(18.dp))
+                    .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_shopping_bag),
                         contentDescription = null,
                         tint = MutedText,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(32.dp)
                     )
                     Text(
                         text = "Chưa có đơn hàng chờ duyệt nào",
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = PrimaryText
                     )
                     Text(
                         text = "Các đơn hàng bạn đặt sẽ xuất hiện tại đây khi chờ cửa hàng xác nhận.",
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         color = MutedText,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
@@ -204,14 +241,14 @@ fun PendingOrdersScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                        .clip(RoundedCornerShape(24.dp))
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                        .clip(RoundedCornerShape(18.dp))
                         .background(CardSurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                        .padding(18.dp)
+                        .border(1.dp, BorderDivider, RoundedCornerShape(18.dp))
+                        .padding(14.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -219,20 +256,20 @@ fun PendingOrdersScreen(
                         ) {
                             Text(
                                 text = "${order["id"]} • ${order["date"]}",
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryText
                             )
 
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(6.dp))
                                     .background(SecondarySoft)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 6.dp, vertical = 3.dp)
                             ) {
                                 Text(
                                     text = "🕒 ${order["status"]}",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = SecondarySoftText
                                 )
@@ -242,9 +279,9 @@ fun PendingOrdersScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(SecondarySurface)
-                                .padding(12.dp)
+                                .padding(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -253,12 +290,12 @@ fun PendingOrdersScreen(
                             ) {
                                 Text(
                                     text = order["payment"].toString(),
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     color = SecondaryText
                                 )
                                 Text(
                                     text = "Tổng thanh toán: ${order["total"]}",
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = PrimaryText
                                 )
@@ -267,7 +304,7 @@ fun PendingOrdersScreen(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
                                 onClick = {
@@ -275,14 +312,14 @@ fun PendingOrdersScreen(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp),
-                                shape = RoundedCornerShape(14.dp),
+                                    .height(40.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = SecondarySurface),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, BorderDivider)
                             ) {
                                 Text(
                                     text = "Hủy đơn",
-                                    fontSize = 14.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = SecondaryText
                                 )
@@ -294,13 +331,13 @@ fun PendingOrdersScreen(
                                 },
                                 modifier = Modifier
                                     .weight(1.2f)
-                                    .height(44.dp),
-                                shape = RoundedCornerShape(14.dp),
+                                    .height(40.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryCTA)
                             ) {
                                 Text(
                                     text = "Xem chi tiết ›",
-                                    fontSize = 14.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = OnPrimaryText
                                 )
@@ -308,43 +345,6 @@ fun PendingOrdersScreen(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun OrderCategoryTabs(
-    selectedTab: String,
-    onNavigateToTab: (String) -> Unit
-) {
-    val tabs = listOf("Chờ duyệt", "Đang chuẩn bị", "Đang giao", "Đánh giá", "Trả hàng")
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(tabs) { tab ->
-            val isSelected = tab == selectedTab
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (isSelected) AdminMaroon else SecondarySurface)
-                    .border(
-                        1.dp,
-                        if (isSelected) AdminMaroon else BorderDivider,
-                        RoundedCornerShape(14.dp)
-                    )
-                    .clickable { onNavigateToTab(tab) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = tab,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isSelected) OnPrimaryText else SecondaryText
-                )
             }
         }
     }

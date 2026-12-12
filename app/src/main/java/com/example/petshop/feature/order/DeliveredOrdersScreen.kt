@@ -20,7 +20,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.petshop.R
-import com.example.petshop.ui.components.PetShopTextField
 import com.example.petshop.ui.theme.*
 
 @Composable
@@ -36,20 +35,20 @@ fun DeliveredOrdersScreen(
             .fillMaxSize()
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         // Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(CardSurface)
                     .border(1.dp, BorderDivider, CircleShape)
@@ -58,32 +57,32 @@ fun DeliveredOrdersScreen(
             ) {
                 Text(
                     text = "‹",
-                    fontSize = 28.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 2.dp)
                 )
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "Đơn hàng của tôi",
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText
                 )
                 Text(
                     text = "Các đơn hàng đã giao thành công",
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = MutedText
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(SuccessBg)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -95,74 +94,38 @@ fun DeliveredOrdersScreen(
             }
         }
 
-        // Horizontal Category Tabs
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val tabs = listOf("Chờ duyệt", "Đang chuẩn bị", "Đang giao", "Đánh giá", "Trả hàng")
-            tabs.forEach { tab ->
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(SecondarySurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(14.dp))
-                        .clickable { onNavigateToTab(tab) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = tab,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SecondaryText
-                    )
-                }
-            }
-        }
+        OrderCategoryTabs(
+            selectedTab = "Đã giao",
+            onNavigateToTab = onNavigateToTab
+        )
 
-        // Search Bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-        ) {
-            PetShopTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                label = "",
-                placeholder = "Tìm theo mã đơn hoặc tên sản phẩm...",
-                leadingIconRes = R.drawable.ic_filter
-            )
-        }
+        Spacer(modifier = Modifier.height(2.dp))
 
         // Delivered Card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                .clip(RoundedCornerShape(24.dp))
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                .clip(RoundedCornerShape(18.dp))
                 .background(CardSurface)
-                .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                .padding(18.dp)
+                .border(1.dp, BorderDivider, RoundedCornerShape(18.dp))
+                .padding(14.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "Đơn #AVO-892110", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
+                    Text(text = "Đơn #AVO-892110", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(6.dp))
                             .background(SuccessBg)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 6.dp, vertical = 3.dp)
                     ) {
-                        Text(text = "✔ Đã giao 28/11/2026", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SuccessText)
+                        Text(text = "✔ Đã giao 28/11/2026", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = SuccessText)
                     }
                 }
 
@@ -172,8 +135,8 @@ fun DeliveredOrdersScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(50.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(SecondarySurface),
                         contentAlignment = Alignment.Center
                     ) {
@@ -181,11 +144,11 @@ fun DeliveredOrdersScreen(
                             painter = painterResource(id = R.drawable.ic_paw),
                             contentDescription = null,
                             tint = PrimaryCTA,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                     Column {
-                        Text(text = "Hạt Royal Canin Kitten 2kg", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
+                        Text(text = "Hạt Royal Canin Kitten 2kg", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
                         Text(text = "Túi 2kg • 420.000đ", fontSize = 11.sp, color = MutedText)
                     }
                 }

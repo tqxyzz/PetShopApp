@@ -72,20 +72,20 @@ fun ReturnsScreen(
             .fillMaxSize()
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(CardSurface)
                     .border(1.dp, BorderDivider, CircleShape)
@@ -94,32 +94,32 @@ fun ReturnsScreen(
             ) {
                 Text(
                     text = "‹",
-                    fontSize = 28.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 2.dp)
                 )
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "Đơn hàng của tôi",
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText
                 )
                 Text(
                     text = "Hỗ trợ đổi trả trong 7 ngày",
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = MutedText
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(SecondarySoft)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -136,28 +136,28 @@ fun ReturnsScreen(
             onNavigateToTab = onNavigateToTab
         )
 
-        // Sub-tabs: Tạo yêu cầu / Đang xử lý
+        // Sub-tabs: Tạo yêu cầu / Đang xử lý (Standardized height 40.dp, rounded 12.dp, spacing 8.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf("Tạo yêu cầu", "Đang xử lý").forEach { subTab ->
                 val isSel = returnTab == subTab
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(if (isSel) PrimaryCTA else SecondarySurface)
-                        .border(1.dp, if (isSel) PrimaryCTA else BorderDivider, RoundedCornerShape(16.dp))
+                        .border(1.dp, if (isSel) PrimaryCTA else BorderDivider, RoundedCornerShape(12.dp))
                         .clickable { returnTab = subTab },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = subTab,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isSel) OnPrimaryText else SecondaryText
                     )
@@ -169,7 +169,7 @@ fun ReturnsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(40.dp),
+                    .padding(30.dp),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator(color = PrimaryCTA)
@@ -179,33 +179,33 @@ fun ReturnsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                        .clip(RoundedCornerShape(24.dp))
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                        .clip(RoundedCornerShape(18.dp))
                         .background(CardSurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                        .padding(36.dp),
+                        .border(1.dp, BorderDivider, RoundedCornerShape(18.dp))
+                        .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_cart_add),
                             contentDescription = null,
                             tint = MutedText,
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(32.dp)
                         )
                         Text(
                             text = "Không có đơn hàng đủ điều kiện đổi trả",
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryText
                         )
                         Text(
                             text = "Chỉ các đơn hàng đã giao thành công trong vòng 7 ngày mới có thể tạo yêu cầu trả hàng.",
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             color = MutedText,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
@@ -216,40 +216,40 @@ fun ReturnsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                            .clip(RoundedCornerShape(24.dp))
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                            .clip(RoundedCornerShape(18.dp))
                             .background(CardSurface)
-                            .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                            .padding(18.dp)
+                            .border(1.dp, BorderDivider, RoundedCornerShape(18.dp))
+                            .padding(14.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(text = "Đơn ${order["id"]}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
+                                Text(text = "Đơn ${order["id"]}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(6.dp))
                                         .background(SuccessBg)
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        .padding(horizontal = 6.dp, vertical = 3.dp)
                                 ) {
                                     Text(text = "Đủ điều kiện đổi trả", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = SuccessText)
                                 }
                             }
 
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(text = "Lý do trả hàng *", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(text = "Lý do trả hàng *", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(52.dp)
-                                        .clip(RoundedCornerShape(16.dp))
+                                        .height(46.dp)
+                                        .clip(RoundedCornerShape(14.dp))
                                         .background(SecondarySurface)
-                                        .border(1.dp, BorderDivider, RoundedCornerShape(16.dp))
-                                        .padding(horizontal = 16.dp),
+                                        .border(1.dp, BorderDivider, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 14.dp),
                                     contentAlignment = Alignment.CenterStart
                                 ) {
                                     Row(
@@ -257,8 +257,8 @@ fun ReturnsScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(text = returnReason, fontSize = 14.sp, color = PrimaryText, fontWeight = FontWeight.Medium)
-                                        Text(text = "▼", fontSize = 12.sp, color = MutedText)
+                                        Text(text = returnReason, fontSize = 13.sp, color = PrimaryText, fontWeight = FontWeight.Medium)
+                                        Text(text = "▼", fontSize = 11.sp, color = MutedText)
                                     }
                                 }
                             }
@@ -267,15 +267,15 @@ fun ReturnsScreen(
                                 value = returnDescription,
                                 onValueChange = { returnDescription = it },
                                 label = "Mô tả chi tiết tình trạng",
-                                placeholder = "Mô tả vấn đề bạn gặp phải để Avocado Pet hỗ trợ nhanh nhất..."
+                                placeholder = "Mô tả vấn đề bạn gặp phải..."
                             )
 
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                                     .background(SecondarySurface)
                                     .clickable { Toast.makeText(context, "Chọn ảnh minh chứng lỗi", Toast.LENGTH_SHORT).show() }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(
@@ -284,7 +284,7 @@ fun ReturnsScreen(
                                         tint = PrimaryCTA,
                                         modifier = Modifier.size(16.dp)
                                     )
-                                    Text(text = "Ảnh minh chứng sản phẩm", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryCTA)
+                                    Text(text = "Ảnh minh chứng sản phẩm", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryCTA)
                                 }
                             }
 
@@ -295,13 +295,13 @@ fun ReturnsScreen(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(16.dp),
+                                    .height(46.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryCTA)
                             ) {
                                 Text(
                                     text = "Gửi yêu cầu trả hàng",
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = OnPrimaryText
                                 )

@@ -37,7 +37,6 @@ fun CaNhanScreen(
     onNavigateToChangePassword: () -> Unit,
     onNavigateToPetDetail: () -> Unit,
     onNavigateToPetList: () -> Unit,
-    onNavigateToMembership: () -> Unit,
     onNavigateToPetPoints: () -> Unit,
     onNavigateToHelpCenter: () -> Unit,
     onNavigateToNotificationSettings: () -> Unit,
@@ -356,7 +355,6 @@ fun CaNhanScreen(
                         .clip(RoundedCornerShape(24.dp))
                         .background(CardSurface)
                         .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                        .clickable { onNavigateToMembership() }
                         .padding(16.dp)
                 ) {
                     Row(
@@ -455,7 +453,7 @@ fun CaNhanScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_camera),
+                                painter = painterResource(id = R.drawable.ic_chevron_right),
                                 contentDescription = "Edit",
                                 tint = PrimaryCTA,
                                 modifier = Modifier.size(20.dp)

@@ -9,9 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -45,39 +42,6 @@ fun DanhSachBossScreen(
         val currentUser = FirebaseAuth.getInstance().currentUser
         val userId = currentUser?.uid ?: "guest_user"
         val db = FirebaseFirestore.getInstance()
-
-        db.collection("Thong_Tin_Thu_Cung")
-            .whereEqualTo("ma_tai_khoan", userId)
-            .get()
-            .addOnSuccessListener { snapshot ->
-                if (snapshot.isEmpty) {
-                    // Seed sample pets to Firestore for this account so user has test data immediately
-                    val pet1Id = db.collection("Thong_Tin_Thu_Cung").document().id
-                    val pet2Id = db.collection("Thong_Tin_Thu_Cung").document().id
-
-                    val pet1 = PetModel(
-                        ma_Thong_Tin_Thu_Cung = pet1Id,
-                        ma_tai_khoan = userId,
-                        ten_thu_cung = "Miu",
-                        tuoi_thu_cung = "5 tháng",
-                        can_nang_thu_cung = "3.5",
-                        gioi_tinh_thu_cung = "Cái",
-                        loai_thu_cung = "Mèo Anh lông ngắn"
-                    )
-                    val pet2 = PetModel(
-                        ma_Thong_Tin_Thu_Cung = pet2Id,
-                        ma_tai_khoan = userId,
-                        ten_thu_cung = "Bơ",
-                        tuoi_thu_cung = "1 tuổi",
-                        can_nang_thu_cung = "4.2",
-                        gioi_tinh_thu_cung = "Đực",
-                        loai_thu_cung = "Chó Poodle"
-                    )
-
-                    db.collection("Thong_Tin_Thu_Cung").document(pet1Id).set(pet1)
-                    db.collection("Thong_Tin_Thu_Cung").document(pet2Id).set(pet2)
-                }
-            }
 
         db.collection("Thong_Tin_Thu_Cung")
             .whereEqualTo("ma_tai_khoan", userId)
@@ -131,7 +95,7 @@ fun DanhSachBossScreen(
             }
 
             Text(
-                text = "Quản Lý Boss Cưng",
+                text = "Hồ Sơ Boss Cưng",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryText
@@ -145,69 +109,55 @@ fun DanhSachBossScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_person),
-                    contentDescription = "Profile",
+                    painter = painterResource(id = R.drawable.ic_paw),
+                    contentDescription = null,
                     tint = PrimaryCTA,
                     modifier = Modifier.size(20.dp)
                 )
             }
         }
 
-        // Top Info Banner: Không gian riêng cho Boss
+        // Add Pet Banner Button
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                .clip(RoundedCornerShape(24.dp))
-                .background(CardSurface)
-                .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                .padding(18.dp)
+                .height(52.dp)
+                .shadow(2.dp, RoundedCornerShape(20.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                .clip(RoundedCornerShape(20.dp))
+                .background(SecondarySurface)
+                .border(1.dp, PrimaryCTA.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                .clickable { onNavigateToAddPet() },
+            contentAlignment = Alignment.Center
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
-                        .background(SecondarySoft),
+                        .background(PrimaryCTA),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_paw),
-                        contentDescription = null,
-                        tint = PrimaryCTA,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Không gian riêng cho Boss",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
-                        Text(text = "🥑", fontSize = 14.sp)
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Cá nhân hóa trải nghiệm mua sắm cho từng Boss cưng của Sen! Chọn Boss đang ưu tiên để nhận gợi ý khẩu phần & ưu đãi phù hợp nhất.",
-                        fontSize = 11.sp,
-                        color = SecondaryText,
-                        lineHeight = 16.sp
+                        text = "+",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = OnPrimaryText
                     )
                 }
+                Text(
+                    text = "Thêm hồ sơ Boss cưng mới",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryCTA
+                )
             }
         }
 
-        // Title Row: Danh sách Boss cưng
+        // Section Title: Danh sách Boss cưng
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -241,10 +191,10 @@ fun DanhSachBossScreen(
             }
 
             Text(
-                text = "Firestore Sync ✓",
+                text = "Quản lý dinh dưỡng",
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = SuccessText
+                fontWeight = FontWeight.Medium,
+                color = PrimaryCTA
             )
         }
 
@@ -255,7 +205,7 @@ fun DanhSachBossScreen(
                     .padding(40.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = PrimaryCTA)
+                Text(text = "Đang tải hồ sơ Boss...", color = MutedText, fontSize = 13.sp)
             }
         } else if (petList.isEmpty()) {
             Box(
@@ -277,74 +227,80 @@ fun DanhSachBossScreen(
                         painter = painterResource(id = R.drawable.ic_paw),
                         contentDescription = null,
                         tint = MutedText,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(36.dp)
                     )
                     Text(
                         text = "Chưa có hồ sơ Boss cưng nào",
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = PrimaryText
                     )
                     Text(
-                        text = "Hãy thêm hồ sơ bé cưng để nhận gợi ý khẩu phần & ưu đãi sinh nhật riêng biệt!",
+                        text = "Hãy thêm hồ sơ bé cưng để nhận thực đơn và gợi ý chăm sóc tốt nhất.",
                         fontSize = 12.sp,
                         color = MutedText,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        lineHeight = 17.sp
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
             }
         } else {
-            petList.forEachIndexed { index, pet ->
-                val isPriority = index == 0
+            petList.forEach { pet ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .shadow(if (isPriority) 6.dp else 4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                        .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
                         .clip(RoundedCornerShape(24.dp))
                         .background(CardSurface)
-                        .border(
-                            if (isPriority) 2.dp else 1.dp,
-                            if (isPriority) AdminMaroon.copy(alpha = 0.5f) else BorderDivider,
-                            RoundedCornerShape(24.dp)
-                        )
+                        .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
                         .padding(18.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isPriority) AdminMaroon else SecondarySurface)
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_star),
-                                        contentDescription = null,
-                                        tint = if (isPriority) OnPrimaryText else SecondaryText,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(SecondarySurface)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Text(
-                                        text = if (isPriority) "★ Boss ưu tiên mua sắm" else "• Boss phụ",
+                                        text = pet.loai_thu_cung.ifBlank { "Thú cưng" },
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isPriority) OnPrimaryText else SecondaryText
+                                        color = SecondaryText
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(SecondarySoft)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = pet.gioi_tinh_thu_cung,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SecondarySoftText
                                     )
                                 }
                             }
 
-                            // Delete button
+                            // Delete Pet Button
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(DangerBg)
                                     .clickable {
                                         if (pet.ma_Thong_Tin_Thu_Cung.isNotBlank()) {
@@ -372,162 +328,53 @@ fun DanhSachBossScreen(
                         }
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(modifier = Modifier.size(64.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(CircleShape)
-                                        .background(SecondarySurface)
-                                        .border(2.dp, PrimaryCTA, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_paw),
-                                        contentDescription = null,
-                                        tint = PrimaryCTA,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = pet.ten_thu_cung.ifBlank { "Boss cưng" },
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = PrimaryText
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(SecondarySurface)
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(text = pet.gioi_tinh_thu_cung, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = pet.loai_thu_cung.ifBlank { "Thú cưng thuần chủng" },
-                                    fontSize = 12.sp,
-                                    color = MutedText
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Box(modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(SecondarySurface).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                                        Text(text = "📅 ${pet.tuoi_thu_cung}", fontSize = 10.sp, color = SecondaryText, fontWeight = FontWeight.Medium)
-                                    }
-                                    Box(modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(SecondarySurface).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                                        Text(text = "⚖️ ${pet.can_nang_thu_cung} kg", fontSize = 10.sp, color = SecondaryText, fontWeight = FontWeight.Medium)
-                                    }
-                                }
-                            }
+                            Text(
+                                text = pet.ten_thu_cung,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryText
+                            )
+                            Text(text = "•", fontSize = 14.sp, color = MutedText)
+                            Text(
+                                text = "${pet.tuoi_thu_cung} tuổi",
+                                fontSize = 14.sp,
+                                color = SecondaryText
+                            )
+                            Text(text = "•", fontSize = 14.sp, color = MutedText)
+                            Text(
+                                text = "${pet.can_nang_thu_cung} kg",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = PrimaryCTA
+                            )
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.End
                         ) {
-                            Button(
-                                onClick = { onNavigateToPetDetail() },
+                            Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (isPriority) AdminMaroon else SecondarySurface)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SecondarySurface)
+                                    .clickable { onNavigateToPetDetail() }
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_eye),
-                                        contentDescription = null,
-                                        tint = if (isPriority) OnPrimaryText else SecondaryText,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = "Xem chi tiết hồ sơ",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isPriority) OnPrimaryText else SecondaryText
-                                    )
-                                }
+                                Text(
+                                    text = "Xem chi tiết ›",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryCTA
+                                )
                             }
                         }
                     }
                 }
             }
         }
-
-        // Add Pet Card
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                .clip(RoundedCornerShape(24.dp))
-                .background(CardSurface)
-                .border(2.dp, PrimaryCTA.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
-                .clickable { onNavigateToAddPet() }
-                .padding(20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(SecondarySoft),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "+",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryCTA
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = "Thêm hồ sơ Boss cưng mới",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Không giới hạn số lượng Boss. Thêm bé để nhận thêm đặc quyền sinh nhật & gợi ý hạt chuẩn size!",
-                    fontSize = 11.sp,
-                    color = MutedText,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    lineHeight = 16.sp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = "♡ Được yêu thương và phục vụ bởi Avocado PetShop",
-            fontSize = 12.sp,
-            color = MutedText,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
     }
 }
