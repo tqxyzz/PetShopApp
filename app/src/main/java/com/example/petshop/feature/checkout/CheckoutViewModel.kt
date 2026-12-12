@@ -49,12 +49,16 @@ class CheckoutViewModel : ViewModel() {
         }
     }
 
-    var selectedVoucherDiscount by mutableStateOf(30000)
+    var selectedVoucherDiscount by mutableStateOf(0)
+    var selectedVoucherMinOrder by mutableStateOf(0)
     var isUsePoints by mutableStateOf(true)
 
     fun calculateDiscount(): Int {
-        val discount = selectedVoucherDiscount + (if (isUsePoints) 15000 else 0)
-        return discount
+        val subtotal = calculateSubtotal()
+        val voucherPart = if (subtotal >= selectedVoucherMinOrder) selectedVoucherDiscount else 0
+        val pointsPart = if (isUsePoints) 15000 else 0
+        val totalDisc = voucherPart + pointsPart
+        return if (totalDisc > subtotal) subtotal else totalDisc
     }
 
     fun calculateTotalPayment(): Int {

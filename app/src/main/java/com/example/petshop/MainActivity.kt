@@ -368,13 +368,26 @@ class MainActivity : ComponentActivity() {
                                 CartScreen(
                                     onBack = { currentScreen = AppScreen.Home },
                                     onNavigateToVoucherSelect = { currentScreen = AppScreen.VoucherPetPoints },
-                                    onNavigateToCheckout = { currentScreen = AppScreen.ShippingAddress }
+                                    onNavigateToCheckout = { selectedItems ->
+                                        checkoutViewModel.setCartCheckout(selectedItems)
+                                        checkoutViewModel.selectedVoucherDiscount = cartViewModel.selectedVoucherDiscount
+                                        checkoutViewModel.selectedVoucherMinOrder = cartViewModel.selectedVoucherMinOrder
+                                        checkoutViewModel.isUsePoints = cartViewModel.isUsePoints
+                                        currentScreen = AppScreen.ShippingAddress
+                                    },
+                                    viewModel = cartViewModel,
+                                    checkoutViewModel = checkoutViewModel
                                 )
                             }
                             is AppScreen.VoucherPetPoints -> {
                                 VoucherPetPointsScreen(
                                     onBack = { currentScreen = AppScreen.Cart },
-                                    onConfirm = { currentScreen = AppScreen.Cart },
+                                    onConfirm = {
+                                        checkoutViewModel.selectedVoucherDiscount = cartViewModel.selectedVoucherDiscount
+                                        checkoutViewModel.selectedVoucherMinOrder = cartViewModel.selectedVoucherMinOrder
+                                        checkoutViewModel.isUsePoints = cartViewModel.isUsePoints
+                                        currentScreen = AppScreen.Cart
+                                    },
                                     cartViewModel = cartViewModel,
                                     checkoutViewModel = checkoutViewModel
                                 )
