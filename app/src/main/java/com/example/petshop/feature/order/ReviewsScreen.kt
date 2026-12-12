@@ -75,63 +75,9 @@ fun ReviewsScreen(
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
             .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Top Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(CardSurface)
-                    .border(1.dp, BorderDivider, CircleShape)
-                    .clickable { onBack() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "‹",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "Đơn hàng của tôi",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText
-                )
-                Text(
-                    text = "Chia sẻ trải nghiệm cùng cộng đồng",
-                    fontSize = 11.sp,
-                    color = MutedText
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(SecondarySoft)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "${orderList.size} chờ đánh giá",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SecondarySoftText
-                )
-            }
-        }
+        ShopeeOrderHeader(onBack = onBack)
 
         OrderCategoryTabs(
             selectedTab = "Đánh giá",
@@ -142,7 +88,7 @@ fun ReviewsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             listOf("Chờ đánh giá", "Đã đánh giá").forEach { subTab ->
@@ -150,10 +96,10 @@ fun ReviewsScreen(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(if (isSel) PrimaryCTA else SecondarySurface)
-                        .border(1.dp, if (isSel) PrimaryCTA else BorderDivider, RoundedCornerShape(16.dp))
+                        .border(1.dp, if (isSel) PrimaryCTA else BorderDivider, RoundedCornerShape(14.dp))
                         .clickable { reviewTab = subTab },
                     contentAlignment = Alignment.Center
                 ) {
@@ -181,11 +127,11 @@ fun ReviewsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                        .clip(RoundedCornerShape(24.dp))
+                        .padding(horizontal = 16.dp)
+                        .shadow(2.dp, RoundedCornerShape(20.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                        .clip(RoundedCornerShape(20.dp))
                         .background(CardSurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
+                        .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
                         .padding(36.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -197,7 +143,7 @@ fun ReviewsScreen(
                             painter = painterResource(id = R.drawable.ic_star),
                             contentDescription = null,
                             tint = MutedText,
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(44.dp)
                         )
                         Text(
                             text = "Chưa có đơn hàng nào cần đánh giá",
@@ -218,11 +164,11 @@ fun ReviewsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                            .clip(RoundedCornerShape(24.dp))
+                            .padding(horizontal = 16.dp)
+                            .shadow(2.dp, RoundedCornerShape(20.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                            .clip(RoundedCornerShape(20.dp))
                             .background(CardSurface)
-                            .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
+                            .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
                             .padding(18.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -231,7 +177,7 @@ fun ReviewsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(text = "Đơn ${order["id"]}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
+                                Text(text = "Đơn #${order["id"]}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
                                 Text(text = order["date"].toString(), fontSize = 12.sp, color = MutedText)
                             }
 

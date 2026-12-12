@@ -9,8 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -18,23 +17,86 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.petshop.R
+import com.example.petshop.feature.cart.CartViewModel
 import com.example.petshop.ui.components.PetShopTextField
 import com.example.petshop.ui.theme.*
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun AllOrdersScreen(
     onBack: () -> Unit,
     onNavigateToTab: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cartViewModel: CartViewModel = viewModel()
 ) {
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
+    var orderList by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        val currentUser = FirebaseAuth.getInstance().currentUser
+        val userId = currentUser?.uid ?: "guest_user"
+        val db = FirebaseFirestore.getInstance()
+
+        db.collection("orders")
+            .whereEqualTo("ma_tai_khoan", userId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    isLoading = false
+                    return@addSnapshotListener
+                }
+                if (snapshot != null) {
+                    val rawOrders = snapshot.documents.mapNotNull { doc ->
+                        mapOf(
+                            "id" to (doc.getString("ma_don_hang") ?: doc.id),
+                            "date" to (doc.getString("ngay_dat_hang") ?: doc.getString("ngay_dat") ?: "Hôm nay"),
+                            "status" to (doc.getString("trang_thai_don_hang") ?: "Chờ xác nhận"),
+                            "payment" to (doc.getString("phuong_thuc_thanh_toan") ?: "COD"),
+                            "total" to (doc.get("tong_tien_don_hang")?.toString() ?: "0đ")
+                        )
+                    }
+
+                    if (rawOrders.isEmpty()) {
+                        orderList = emptyList()
+                        isLoading = false
+                    } else {
+                        db.collection("order_items")
+                            .get()
+                            .addOnSuccessListener { itemsSnapshot ->
+                                val allItems = itemsSnapshot.documents.map { it.data ?: emptyMap() }
+                                val fullOrders = rawOrders.map { orderMap ->
+                                    val orderId = orderMap["id"]?.toString() ?: ""
+                                    val itemsForOrder = allItems.filter { it["ma_don_hang"] == orderId }
+                                    orderMap + ("items" to itemsForOrder)
+                                }
+                                orderList = fullOrders
+                                isLoading = false
+                            }
+                            .addOnFailureListener {
+                                orderList = rawOrders
+                                isLoading = false
+                            }
+                    }
+                } else {
+                    isLoading = false
+                }
+            }
+    }
+
+    val filteredList = orderList.filter {
+        searchQuery.isBlank() ||
+                (it["id"]?.toString()?.contains(searchQuery, ignoreCase = true) == true)
+    }
 
     Column(
         modifier = modifier
@@ -42,121 +104,83 @@ fun AllOrdersScreen(
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
             .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Top Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(CardSurface)
-                    .border(1.dp, BorderDivider, CircleShape)
-                    .clickable { onBack() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "‹",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-            }
+        ShopeeOrderHeader(onBack = onBack)
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "Đơn hàng của tôi",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText
-                )
-                Text(
-                    text = "Tất cả đơn hàng đã đặt trên Avocado Pet",
-                    fontSize = 11.sp,
-                    color = MutedText
-                )
-            }
+        OrderCategoryTabs(
+            selectedTab = "Tất cả",
+            onNavigateToTab = onNavigateToTab
+        )
 
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(SecondarySoft)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "4 đơn",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SecondarySoftText
-                )
-            }
-        }
-
-        // Horizontal Category Tabs
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val tabs = listOf("Chờ duyệt", "Đang chuẩn bị", "Đang giao", "Đánh giá", "Trả hàng")
-            tabs.forEach { tab ->
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(SecondarySurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(14.dp))
-                        .clickable { onNavigateToTab(tab) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = tab,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SecondaryText
-                    )
-                }
-            }
-        }
-
-        // Search Bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
         ) {
             PetShopTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 label = "",
-                placeholder = "Tìm theo mã đơn hoặc tên sản phẩm...",
+                placeholder = "Tìm đơn hàng theo mã đơn...",
                 leadingIconRes = R.drawable.ic_filter
             )
         }
 
-        // Summary Card
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                .clip(RoundedCornerShape(24.dp))
-                .background(CardSurface)
-                .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                .padding(18.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(text = "Tổng quan đơn hàng", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
-                Text(text = "Bạn có 2 đơn đang chờ duyệt, 1 đơn đang chuẩn bị và 1 đơn đang giao. Tổng chi tiêu tháng: 1.835.000đ.", fontSize = 12.sp, color = SecondaryText, lineHeight = 17.sp)
+        if (isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(40.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = PrimaryCTA)
+            }
+        } else if (filteredList.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .shadow(2.dp, RoundedCornerShape(20.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(CardSurface)
+                    .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
+                    .padding(36.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_shopping_bag),
+                        contentDescription = null,
+                        tint = MutedText,
+                        modifier = Modifier.size(44.dp)
+                    )
+                    Text(
+                        text = "Chưa có đơn hàng nào",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryText
+                    )
+                    Text(
+                        text = "Tất cả các đơn hàng bạn đặt sẽ xuất hiện tại đây.",
+                        fontSize = 12.sp,
+                        color = MutedText,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            filteredList.forEach { order ->
+                ShopeeOrderCard(
+                    order = order,
+                    cartViewModel = cartViewModel,
+                    onViewDetail = {
+                        Toast.makeText(context, "Chi tiết đơn hàng #${order["id"]}", Toast.LENGTH_SHORT).show()
+                    }
+                )
             }
         }
     }

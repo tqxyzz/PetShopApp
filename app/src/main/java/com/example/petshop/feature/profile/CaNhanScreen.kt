@@ -114,7 +114,7 @@ fun CaNhanScreen(
                         snapshot.documents.forEach { doc ->
                             val status = doc.getString("trang_thai_don_hang") ?: ""
                             when {
-                                status.contains("Chờ", true) || status.contains("duyệt", true) -> p++
+                                status.contains("Chờ", true) || status.contains("duyệt", true) || status.contains("xác nhận", true) -> p++
                                 status.contains("chuẩn bị", true) || status.contains("đóng gói", true) -> pr++
                                 status.contains("giao", true) || status.contains("vận chuyển", true) -> s++
                                 status.contains("Hoàn tất", true) || status.contains("Đã nhận", true) -> r++
@@ -516,7 +516,7 @@ fun CaNhanScreen(
                     horizontalArrangement = Arrangement.SpaceAround
                 ) {
                     val orderStatuses = listOf(
-                        Triple("Chờ duyệt", R.drawable.ic_ticket, if (pendingCount > 0) pendingCount.toString() else null),
+                        Triple("Chờ xác nhận", R.drawable.ic_ticket, if (pendingCount > 0) pendingCount.toString() else null),
                         Triple("Chuẩn bị", R.drawable.ic_store, if (preparingCount > 0) preparingCount.toString() else null),
                         Triple("Đang giao", R.drawable.ic_truck, if (shippingCount > 0) shippingCount.toString() else null),
                         Triple("Đánh giá", R.drawable.ic_star, if (reviewCount > 0) reviewCount.toString() else null),
@@ -531,7 +531,7 @@ fun CaNhanScreen(
                                     onNavigateToLogin()
                                 } else {
                                     when (title) {
-                                        "Chờ duyệt" -> onNavigateToPendingOrders()
+                                        "Chờ xác nhận", "Chờ duyệt" -> onNavigateToPendingOrders()
                                         "Chuẩn bị" -> onNavigateToPreparingOrders()
                                         "Đang giao" -> onNavigateToShippingOrders()
                                         "Đánh giá" -> onNavigateToReviews()

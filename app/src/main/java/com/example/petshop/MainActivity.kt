@@ -65,6 +65,7 @@ import com.example.petshop.feature.order.ShippingOrdersScreen
 import com.example.petshop.feature.order.DeliveredOrdersScreen
 import com.example.petshop.feature.order.ReviewsScreen
 import com.example.petshop.feature.order.ReturnsScreen
+import com.example.petshop.feature.order.CancelledOrdersScreen
 import com.example.petshop.ui.theme.PetShopTheme
 
 
@@ -117,6 +118,7 @@ sealed class AppScreen {
     object DeliveredOrders : AppScreen()
     object ReviewsOrders : AppScreen()
     object ReturnsOrders : AppScreen()
+    object CancelledOrders : AppScreen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -147,11 +149,14 @@ class MainActivity : ComponentActivity() {
 
                 val navigateToOrderTab: (String) -> Unit = { tabName ->
                     when (tabName) {
-                        "Chờ duyệt" -> currentScreen = AppScreen.PendingOrders
-                        "Đang chuẩn bị" -> currentScreen = AppScreen.PreparingOrders
-                        "Đang giao" -> currentScreen = AppScreen.ShippingOrders
+                        "Tất cả" -> currentScreen = AppScreen.AllOrders
+                        "Chờ xác nhận", "Chờ duyệt" -> currentScreen = AppScreen.PendingOrders
+                        "Chờ lấy hàng", "Đang chuẩn bị" -> currentScreen = AppScreen.PreparingOrders
+                        "Chờ giao hàng", "Đang giao" -> currentScreen = AppScreen.ShippingOrders
+                        "Đã giao" -> currentScreen = AppScreen.DeliveredOrders
                         "Đánh giá" -> currentScreen = AppScreen.ReviewsOrders
                         "Trả hàng" -> currentScreen = AppScreen.ReturnsOrders
+                        "Đã hủy" -> currentScreen = AppScreen.CancelledOrders
                         else -> currentScreen = AppScreen.AllOrders
                     }
                 }
@@ -536,6 +541,12 @@ class MainActivity : ComponentActivity() {
                             }
                             is AppScreen.ReturnsOrders -> {
                                 ReturnsScreen(
+                                    onBack = { currentScreen = AppScreen.CaNhan },
+                                    onNavigateToTab = navigateToOrderTab
+                                )
+                            }
+                            is AppScreen.CancelledOrders -> {
+                                CancelledOrdersScreen(
                                     onBack = { currentScreen = AppScreen.CaNhan },
                                     onNavigateToTab = navigateToOrderTab
                                 )

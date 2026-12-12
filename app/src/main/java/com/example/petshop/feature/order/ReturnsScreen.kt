@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -73,63 +74,9 @@ fun ReturnsScreen(
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
             .padding(bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Top Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(CardSurface)
-                    .border(1.dp, BorderDivider, CircleShape)
-                    .clickable { onBack() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "‹",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "Đơn hàng của tôi",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText
-                )
-                Text(
-                    text = "Hỗ trợ đổi trả trong 7 ngày",
-                    fontSize = 11.sp,
-                    color = MutedText
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(SecondarySoft)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "${orderList.size} yêu cầu",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SecondarySoftText
-                )
-            }
-        }
+        ShopeeOrderHeader(onBack = onBack)
 
         OrderCategoryTabs(
             selectedTab = "Trả hàng",
@@ -140,7 +87,7 @@ fun ReturnsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             listOf("Tạo yêu cầu", "Đang xử lý").forEach { subTab ->
@@ -148,10 +95,10 @@ fun ReturnsScreen(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(if (isSel) PrimaryCTA else SecondarySurface)
-                        .border(1.dp, if (isSel) PrimaryCTA else BorderDivider, RoundedCornerShape(16.dp))
+                        .border(1.dp, if (isSel) PrimaryCTA else BorderDivider, RoundedCornerShape(14.dp))
                         .clickable { returnTab = subTab },
                     contentAlignment = Alignment.Center
                 ) {
@@ -179,11 +126,11 @@ fun ReturnsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                        .clip(RoundedCornerShape(24.dp))
+                        .padding(horizontal = 16.dp)
+                        .shadow(2.dp, RoundedCornerShape(20.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                        .clip(RoundedCornerShape(20.dp))
                         .background(CardSurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
+                        .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
                         .padding(36.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -195,7 +142,7 @@ fun ReturnsScreen(
                             painter = painterResource(id = R.drawable.ic_cart_add),
                             contentDescription = null,
                             tint = MutedText,
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(44.dp)
                         )
                         Text(
                             text = "Không có đơn hàng đủ điều kiện đổi trả",
@@ -216,11 +163,11 @@ fun ReturnsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                            .clip(RoundedCornerShape(24.dp))
+                            .padding(horizontal = 16.dp)
+                            .shadow(2.dp, RoundedCornerShape(20.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                            .clip(RoundedCornerShape(20.dp))
                             .background(CardSurface)
-                            .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
+                            .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
                             .padding(18.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
