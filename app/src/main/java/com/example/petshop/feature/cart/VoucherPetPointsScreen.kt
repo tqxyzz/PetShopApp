@@ -1,5 +1,6 @@
 package com.example.petshop.feature.cart
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,14 +16,62 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.petshop.R
+import com.example.petshop.data.model.VoucherDetail
+import com.example.petshop.data.model.sampleVoucherDetails
 import com.example.petshop.feature.checkout.CheckoutViewModel
 import com.example.petshop.ui.theme.*
+import com.google.firebase.firestore.FirebaseFirestore
+
+fun parseMinOrder(voucher: VoucherDetail): Int {
+    val cond = (voucher.dieuKienKhuyenMai + " " + voucher.subtitle).lowercase()
+    when {
+        cond.contains("150") || cond.contains("150.000") -> return 150000
+        cond.contains("450") || cond.contains("450.000") -> return 450000
+        cond.contains("100") || cond.contains("100.000") -> return 100000
+        cond.contains("250") || cond.contains("250.000") -> return 250000
+        cond.contains("200") || cond.contains("200.000") -> return 200000
+        else -> {
+            if (cond.contains("điểm") || cond.contains("point") || cond.contains("không yêu cầu")) return 0
+            val cleaned = cond.replace("[^0-9]".toRegex(), "")
+            if (cleaned.isEmpty()) return 0
+            val valInt = cleaned.toIntOrNull() ?: 0
+            return if (valInt in 1..999) valInt * 1000 else valInt
+        }
+    }
+}
+
+fun calculateVoucherDiscount(voucher: VoucherDetail, subtotal: Int): Int {
+    val code = voucher.chuongTrinhKhuyenMai.uppercase()
+    val id = voucher.id.lowercase()
+    val title = voucher.title.lowercase()
+
+    val rawDiscount = when {
+        id.contains("vc_1") || code.contains("FREESHIP") -> 30000
+        id.contains("vc_2") || code.contains("WELCOME") -> 50000
+        id.contains("vc_3") || code.contains("ROYAL") -> {
+            val calc = (subtotal * 15) / 100
+            if (calc > 100000) 100000 else calc
+        }
+        id.contains("vc_4") || code.contains("FIRST") -> 20000
+        id.contains("vc_5") || code.contains("POINTS") -> 30000
+        title.contains("%") -> {
+            val calc = (subtotal * 15) / 100
+            if (calc > 100000) 100000 else calc
+        }
+        else -> {
+            CartViewModel.parsePrice(voucher.hanMucKhuyenMai).let { if (it > 0) it else 30000 }
+        }
+    }
+
+    return if (rawDiscount > subtotal) subtotal else rawDiscount
+}
 
 @Composable
 fun VoucherPetPointsScreen(
@@ -32,8 +81,26 @@ fun VoucherPetPointsScreen(
     cartViewModel: CartViewModel = viewModel(),
     checkoutViewModel: CheckoutViewModel = viewModel()
 ) {
+    val context = LocalContext.current
     var isPointsEnabled by remember { mutableStateOf(cartViewModel.isUsePoints) }
     var selectedVoucherAmount by remember { mutableStateOf(cartViewModel.selectedVoucherDiscount) }
+    var selectedVoucherId by remember { mutableStateOf<String?>(null) }
+
+    var voucherList by remember { mutableStateOf<List<VoucherDetail>>(sampleVoucherDetails) }
+    val subtotal = cartViewModel.calculateSubtotal()
+
+    LaunchedEffect(Unit) {
+        FirebaseFirestore.getInstance().collection("promotions")
+            .get()
+            .addOnSuccessListener { result ->
+                val list = result.documents.mapNotNull { doc ->
+                    doc.toObject(VoucherDetail::class.java)?.copy(id = doc.id)
+                }
+                if (list.isNotEmpty()) {
+                    voucherList = list
+                }
+            }
+    }
 
     val totalSaving = selectedVoucherAmount + if (isPointsEnabled) 15000 else 0
 
@@ -228,7 +295,7 @@ fun VoucherPetPointsScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // SECTION: Chọn mức giảm giá Voucher cụ thể (0K, 10K, 20K, 30K, 50K)
+            // SECTION: Chọn Voucher từ Firebase với kiểm tra điều kiện (Đơn tối thiểu)
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -239,38 +306,66 @@ fun VoucherPetPointsScreen(
                         Text(text = "🎟", fontSize = 18.sp)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Chọn mức giảm giá Voucher",
+                            text = "Chọn mã giảm giá Avocado",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryText
                         )
                     }
                     Text(
-                        text = "Chọn 1 mức",
+                        text = "Đơn hàng: ${CartViewModel.formatPrice(subtotal)}",
                         fontSize = 11.sp,
-                        color = MutedText
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryCTA
                     )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                val voucherChoices = listOf(
-                    Triple(0, "Không dùng voucher", "Giảm 0đ cho đơn hàng"),
-                    Triple(10000, "Voucher 10K", "Giảm 10.000đ - Đơn từ 100k"),
-                    Triple(20000, "Voucher 20K", "Giảm 20.000đ - Đơn từ 200k"),
-                    Triple(30000, "Voucher 30K", "Giảm 30.000đ - Đơn từ 300k"),
-                    Triple(50000, "Voucher 50K", "Giảm 50.000đ - Đơn từ 500k")
+                // Option: Không dùng voucher
+                VoucherOptionCard(
+                    iconText = "0đ",
+                    tagText = "Mặc định",
+                    title = "Không dùng voucher",
+                    subtitle = "Giảm 0đ cho đơn hàng",
+                    isSelected = selectedVoucherId == null && selectedVoucherAmount == 0,
+                    onClick = {
+                        selectedVoucherId = null
+                        selectedVoucherAmount = 0
+                        cartViewModel.selectedVoucherDiscount = 0
+                        checkoutViewModel.selectedVoucherDiscount = 0
+                    }
                 )
+                Spacer(modifier = Modifier.height(8.dp))
 
-                voucherChoices.forEach { (amount, title, subtitle) ->
-                    val isSelected = selectedVoucherAmount == amount
+                voucherList.forEach { voucher ->
+                    val minOrder = parseMinOrder(voucher)
+                    val discountVal = calculateVoucherDiscount(voucher, subtotal)
+                    val isEligible = subtotal >= minOrder
+                    val isSelected = selectedVoucherId == voucher.id
+
                     VoucherOptionCard(
-                        iconText = if (amount == 0) "0đ" else "${amount / 1000}K",
-                        tagText = if (amount == 0) "Mặc định" else "Ưu đãi",
-                        title = title,
-                        subtitle = subtitle,
+                        iconText = voucher.iconEmoji,
+                        tagText = voucher.badge1,
+                        title = voucher.title,
+                        subtitle = voucher.dieuKienKhuyenMai.ifEmpty { voucher.subtitle },
                         isSelected = isSelected,
-                        onClick = { selectedVoucherAmount = amount }
+                        isEligible = isEligible,
+                        onClick = {
+                            if (!isEligible) {
+                                Toast.makeText(
+                                    context,
+                                    "Đơn hàng chưa đạt giá trị tối thiểu (${CartViewModel.formatPrice(minOrder)}) để áp dụng mã này!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                selectedVoucherId = voucher.id
+                                selectedVoucherAmount = discountVal
+                                cartViewModel.selectedVoucherDiscount = discountVal
+                                checkoutViewModel.selectedVoucherDiscount = discountVal
+                                Toast.makeText(context, "Đã áp dụng mã ${voucher.chuongTrinhKhuyenMai} thành công!", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
@@ -288,21 +383,26 @@ fun VoucherOptionCard(
     title: String,
     subtitle: String,
     isSelected: Boolean = false,
+    isEligible: Boolean = true,
     onClick: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, RoundedCornerShape(16.dp), ambientColor = BorderDivider)
+            .shadow(if (isEligible) 2.dp else 0.dp, RoundedCornerShape(16.dp), ambientColor = BorderDivider)
             .clip(RoundedCornerShape(16.dp))
-            .background(CardSurface)
+            .background(if (isEligible) CardSurface else GlobalBackground)
             .border(
                 1.dp,
-                if (isSelected) PrimaryCTA else BorderDivider,
+                when {
+                    !isEligible -> BorderDivider.copy(alpha = 0.5f)
+                    isSelected -> PrimaryCTA
+                    else -> BorderDivider
+                },
                 RoundedCornerShape(16.dp)
             )
             .clickable { onClick() }
-            .padding(12.dp)
+            .padding(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -310,60 +410,80 @@ fun VoucherOptionCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(52.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(SecondarySurface),
+                    .background(if (isEligible) SecondarySurface else SecondarySurface.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = iconText,
-                    fontSize = 13.sp,
+                    fontSize = if (iconText.length > 2) 11.sp else 18.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = SecondarySoftText
+                    color = if (isEligible) SecondarySoftText else MutedText
                 )
             }
 
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(SecondarySurface)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = tagText,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SecondarySoftText
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (isEligible) SecondarySoft else SecondarySurface)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = tagText,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isEligible) SecondarySoftText else MutedText
+                        )
+                    }
+
+                    if (!isEligible) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFFFEE2E2))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "Chưa đủ điều kiện đơn",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DangerText
+                            )
+                        }
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
                     text = title,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PrimaryText
+                    color = if (isEligible) PrimaryText else MutedText
                 )
 
-                Spacer(modifier = Modifier.height(1.dp))
+                Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = MutedText
+                    color = if (isEligible) MutedText else MutedText.copy(alpha = 0.5f)
                 )
             }
 
             RadioButton(
-                selected = isSelected,
+                selected = isSelected && isEligible,
                 onClick = onClick,
+                enabled = isEligible,
                 colors = RadioButtonDefaults.colors(
                     selectedColor = PrimaryCTA,
-                    unselectedColor = BorderDivider
+                    unselectedColor = BorderDivider,
+                    disabledUnselectedColor = BorderDivider.copy(alpha = 0.3f)
                 )
             )
         }

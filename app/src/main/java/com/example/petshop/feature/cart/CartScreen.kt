@@ -59,7 +59,7 @@ import com.example.petshop.ui.theme.SuccessText
 fun CartScreen(
     onBack: () -> Unit = {},
     onNavigateToVoucherSelect: () -> Unit = {},
-    onNavigateToCheckout: () -> Unit = {},
+    onNavigateToCheckout: (List<CartItem>) -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     viewModel: CartViewModel = viewModel(),
     checkoutViewModel: CheckoutViewModel = viewModel()
@@ -160,8 +160,7 @@ fun CartScreen(
                                     if (selectedItems.isEmpty()) {
                                         android.widget.Toast.makeText(context, "Vui lòng chọn ít nhất 1 sản phẩm để mua!", android.widget.Toast.LENGTH_SHORT).show()
                                     } else {
-                                        checkoutViewModel.setCartCheckout(selectedItems)
-                                        onNavigateToCheckout()
+                                        onNavigateToCheckout(selectedItems)
                                     }
                                 }
                                 .padding(horizontal = 24.dp),
