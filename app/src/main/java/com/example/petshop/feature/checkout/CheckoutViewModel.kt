@@ -91,7 +91,7 @@ class CheckoutViewModel : ViewModel() {
                 "SDT_nguoi_nhan" to recipientPhone,
                 "dia_chi_giao_hang" to fullAddress,
                 "tong_tien_don_hang" to totalPaymentStr,
-                "trang_thai_don_hang" to "Chờ duyệt",
+                "trang_thai_don_hang" to "Chờ xác nhận",
                 "ngay_dat_hang" to currentDate,
                 "phuong_thuc_thanh_toan" to paymentMethodName,
                 "shipper_note" to shipperNote
