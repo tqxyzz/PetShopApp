@@ -1,5 +1,6 @@
 package com.example.petshop.feature.profile
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -17,19 +19,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.petshop.R
-import com.example.petshop.ui.components.PetShopTextField
 import com.example.petshop.ui.theme.*
 
 @Composable
 fun TrungTamTroGiupScreen(
     onBack: () -> Unit,
+    onNavigateToChat: () -> Unit = {},
+    onStartChatWithQuery: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     var expandedFaq by remember { mutableStateOf(0) }
 
@@ -132,10 +139,11 @@ fun TrungTamTroGiupScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(52.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(SecondarySurface)
                         .border(1.dp, BorderDivider, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -145,27 +153,44 @@ fun TrungTamTroGiupScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
-                    Box(modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
                         if (searchQuery.isEmpty()) {
                             Text(
                                 text = "Tìm: giao hàng hỏa tốc, đổi trả hạt, t...",
                                 fontSize = 13.sp,
-                                color = PlaceholderText
+                                color = PlaceholderText,
+                                maxLines = 1
                             )
                         }
-                        PetShopTextField(
+                        BasicTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            label = "",
-                            placeholder = ""
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = PrimaryText
+                            ),
+                            cursorBrush = SolidColor(PrimaryText),
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(PrimaryCTA)
-                            .clickable { /* Search */ },
+                            .clickable {
+                                if (searchQuery.isNotBlank()) {
+                                    onStartChatWithQuery(searchQuery.trim())
+                                } else {
+                                    Toast.makeText(context, "Vui lòng nhập nội dung cần tư vấn", Toast.LENGTH_SHORT).show()
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -181,7 +206,7 @@ fun TrungTamTroGiupScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Direct Support Channels
+        // Live Support Cards Grid
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -190,13 +215,13 @@ fun TrungTamTroGiupScreen(
                 .clip(RoundedCornerShape(24.dp))
                 .background(CardSurface)
                 .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                .padding(20.dp),
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Kênh hỗ trợ trực tiếp",
@@ -207,9 +232,9 @@ fun TrungTamTroGiupScreen(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(SuccessBg)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "⚡ Phản hồi siêu tốc",
@@ -224,6 +249,7 @@ fun TrungTamTroGiupScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Card 1: Chat
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -277,6 +303,7 @@ fun TrungTamTroGiupScreen(
                         lineHeight = 14.sp
                     )
 
+                    Spacer(modifier = Modifier.weight(1f))
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Box(
@@ -284,7 +311,7 @@ fun TrungTamTroGiupScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .background(AdminMaroon)
-                            .clickable { /* Chat */ }
+                            .clickable { onNavigateToChat() }
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -297,6 +324,7 @@ fun TrungTamTroGiupScreen(
                     }
                 }
 
+                // Card 2: Hotline
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -318,7 +346,7 @@ fun TrungTamTroGiupScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_phone),
+                                painter = painterResource(id = R.drawable.ic_headset),
                                 contentDescription = null,
                                 tint = PrimaryCTA,
                                 modifier = Modifier.size(18.dp)
@@ -327,10 +355,10 @@ fun TrungTamTroGiupScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(SecondarySoft)
+                                .background(DangerBg)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
-                            Text(text = "Miễn cước", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = SecondarySoftText)
+                            Text(text = "Miễn cước", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = DangerText)
                         }
                     }
 
@@ -350,6 +378,7 @@ fun TrungTamTroGiupScreen(
                         lineHeight = 14.sp
                     )
 
+                    Spacer(modifier = Modifier.weight(1f))
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Box(
@@ -358,7 +387,7 @@ fun TrungTamTroGiupScreen(
                             .clip(RoundedCornerShape(10.dp))
                             .background(CardSurface)
                             .border(1.dp, BorderDivider, RoundedCornerShape(10.dp))
-                            .clickable { /* Call */ }
+                            .clickable { Toast.makeText(context, "Gọi tổng đài 1900 8888", Toast.LENGTH_SHORT).show() }
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -376,6 +405,7 @@ fun TrungTamTroGiupScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Card 3: Complaint
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -415,6 +445,7 @@ fun TrungTamTroGiupScreen(
                         lineHeight = 14.sp
                     )
 
+                    Spacer(modifier = Modifier.weight(1f))
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Box(
@@ -423,7 +454,7 @@ fun TrungTamTroGiupScreen(
                             .clip(RoundedCornerShape(10.dp))
                             .background(CardSurface)
                             .border(1.dp, BorderDivider, RoundedCornerShape(10.dp))
-                            .clickable { /* Ticket */ }
+                            .clickable { Toast.makeText(context, "Tạo phiếu khiếu nại", Toast.LENGTH_SHORT).show() }
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -436,6 +467,7 @@ fun TrungTamTroGiupScreen(
                     }
                 }
 
+                // Card 4: Community
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -475,6 +507,7 @@ fun TrungTamTroGiupScreen(
                         lineHeight = 14.sp
                     )
 
+                    Spacer(modifier = Modifier.weight(1f))
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Box(
@@ -483,7 +516,7 @@ fun TrungTamTroGiupScreen(
                             .clip(RoundedCornerShape(10.dp))
                             .background(CardSurface)
                             .border(1.dp, BorderDivider, RoundedCornerShape(10.dp))
-                            .clickable { /* Community */ }
+                            .clickable { Toast.makeText(context, "Tham gia cộng đồng", Toast.LENGTH_SHORT).show() }
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -494,134 +527,6 @@ fun TrungTamTroGiupScreen(
                             color = PrimaryText
                         )
                     }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Popular Topics
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                .clip(RoundedCornerShape(24.dp))
-                .background(CardSurface)
-                .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Chủ đề trợ giúp phổ biến",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText
-                )
-                Text(
-                    text = "Xem tất cả >",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryCTA
-                )
-            }
-
-            val topics = listOf(
-                Triple("Đơn hàng & Vận chuyển", "Theo dõi lộ trình, giao hỏa tốc 2H, biểu phí giao hàng", R.drawable.ic_truck),
-                Triple("Đổi trả & Hoàn tiền", "Chính sách 7 ngày đổi phụ kiện & thức ăn hạt không vừa khẩu vị", R.drawable.ic_ticket),
-                Triple("Thanh toán & Pet Points", "Cách áp voucher, tích & đổi điểm thưởng khi mua đồ ăn vặt", R.drawable.ic_wallet),
-                Triple("Hồ sơ thú cưng", "Cập nhật thông tin giống loài, cân nặng, nhận ưu đãi sinh nhật", R.drawable.ic_paw)
-            )
-
-            topics.forEach { (title, desc, iconRes) ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(SecondarySurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(14.dp))
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(CardSurface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = iconRes),
-                            contentDescription = null,
-                            tint = PrimaryCTA,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = title,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = desc,
-                            fontSize = 11.sp,
-                            color = MutedText,
-                            lineHeight = 15.sp,
-                            maxLines = 1
-                        )
-                    }
-
-                    Text(text = "›", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MutedText)
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(SuccessBg)
-                .border(1.dp, SuccessText.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
-                .padding(14.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_shield_check),
-                    contentDescription = null,
-                    tint = SuccessText,
-                    modifier = Modifier.size(22.dp)
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Cam kết \"Boss Mê – Sen Yên Tâm\"",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryText
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "100% hạt & pate nhập khẩu chính hãng, hạn sử dụng trên 6 tháng. Đổi trả an tâm tận nhà.",
-                        fontSize = 11.sp,
-                        color = SuccessText,
-                        lineHeight = 15.sp
-                    )
                 }
             }
         }
@@ -641,29 +546,16 @@ fun TrungTamTroGiupScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "❓ Câu hỏi thường gặp nhất",
+                text = "Câu hỏi thường gặp (FAQ)",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryText
             )
 
             val faqs = listOf(
-                Pair(
-                    "Thức ăn mua về nếu Boss không hợp khẩu vị hoặc bị dị ứng thì có được hỗ trợ đổi không?",
-                    "Avocado hỗ trợ đổi vị khác hoàn toàn miễn phí trong vòng 3 ngày đối với các dòng hạt chính hãng nếu bao bì còn nguyên seal hoặc dùng thử dưới 10% theo chính sách Cam kết Boss Mê."
-                ),
-                Pair(
-                    "Đơn giao hỏa tốc 2 giờ áp dụng tại những khu vực nào?",
-                    "Áp dụng tại các quận nội thành TP.HCM và Hà Nội."
-                ),
-                Pair(
-                    "Điểm Pet Points có được cộng dồn với mã giảm giá của shop không?",
-                    "Có, Pet Points được tính trên giá trị thanh toán cuối cùng sau khi đã áp dụng mã giảm giá."
-                ),
-                Pair(
-                    "Làm sao để nhận quà sinh nhật cho Boss cưng?",
-                    "Hệ thống sẽ tự động gửi thông báo và mã quà tặng vào tuần sinh nhật của Boss được khai báo trong hồ sơ."
-                )
+                "Làm sao để tích lũy và đổi Pet Points thành voucher?" to "Sen mua sắm đơn hàng thành công sẽ tự động tích lũy Pet Points (10.000đ = 1 điểm). Vào Ví Pet Points để đổi điểm lấy mã giảm giá hoặc quà tặng phụ kiện.",
+                "Chính sách đổi trả hạt và thức ăn như thế nào?" to "Avocado hỗ trợ đổi trả miễn phí trong 7 ngày đối với sản phẩm còn nguyên tem mác, chưa khui bao bì hoặc lỗi từ nhà sản xuất.",
+                "Thời gian giao hàng hỏa tốc 2H hoạt động ra sao?" to "Áp dụng cho nội thành TP.HCM và Hà Nội từ 8:00 đến 20:00 hằng ngày với phí vận chuyển siêu ưu đãi."
             )
 
             faqs.forEachIndexed { idx, (q, a) ->
@@ -671,17 +563,17 @@ fun TrungTamTroGiupScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(SecondarySurface)
-                        .border(1.dp, if (isExpanded) PrimaryCTA else BorderDivider, RoundedCornerShape(16.dp))
+                        .border(1.dp, BorderDivider, RoundedCornerShape(14.dp))
                         .clickable { expandedFaq = if (isExpanded) -1 else idx }
                         .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = q,
@@ -691,127 +583,17 @@ fun TrungTamTroGiupScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = if (isExpanded) "︿" else "﹀",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = if (isExpanded) "▲" else "▼",
+                            fontSize = 12.sp,
                             color = PrimaryCTA
                         )
                     }
-
                     if (isExpanded) {
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = a,
                             fontSize = 12.sp,
                             color = SecondaryText,
                             lineHeight = 17.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Câu trả lời có hữu ích với bạn?",
-                                fontSize = 10.sp,
-                                color = MutedText
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(CardSurface)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(text = "👍 Hữu ích", fontSize = 10.sp, color = SuccessText, fontWeight = FontWeight.Bold)
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(CardSurface)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(text = "👎 Chưa rõ", fontSize = 10.sp, color = DangerText, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                .clip(RoundedCornerShape(24.dp))
-                .background(CardSurface)
-                .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                .padding(20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(SecondarySoft),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_headset),
-                        contentDescription = null,
-                        tint = PrimaryCTA,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                Text(
-                    text = "Chưa tìm thấy điều Sen cần?",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText
-                )
-
-                Text(
-                    text = "Đội ngũ chăm sóc bé cưng Avocado sẵn sàng hỗ trợ bạn bất cứ lúc nào",
-                    fontSize = 12.sp,
-                    color = MutedText,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    lineHeight = 17.sp
-                )
-
-                Button(
-                    onClick = { /* Start chat */ },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AdminMaroon)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_headset),
-                            contentDescription = null,
-                            tint = OnPrimaryText,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "Bắt đầu trò chuyện với Avocado",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OnPrimaryText
                         )
                     }
                 }

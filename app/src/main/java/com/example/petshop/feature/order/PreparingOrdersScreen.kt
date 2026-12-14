@@ -17,15 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.petshop.R
-import com.example.petshop.feature.cart.CartViewModel
 import com.example.petshop.ui.components.PetShopTextField
 import com.example.petshop.ui.theme.*
 import com.google.firebase.auth.FirebaseAuth
@@ -35,8 +32,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 fun PreparingOrdersScreen(
     onBack: () -> Unit,
     onNavigateToTab: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    cartViewModel: CartViewModel = viewModel()
+    onNavigateToChat: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
@@ -107,7 +104,7 @@ fun PreparingOrdersScreen(
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
             .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Top Header
         Row(
@@ -129,7 +126,7 @@ fun PreparingOrdersScreen(
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "Đơn đã mua",
+                    text = "Đơn hàng của tôi",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText
@@ -144,39 +141,39 @@ fun PreparingOrdersScreen(
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(16.dp))
-                Box {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable { onNavigateToChat() },
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_headset),
-                        contentDescription = "Hỗ trợ",
+                        contentDescription = "Tư vấn hỗ trợ",
                         tint = PrimaryCTA,
                         modifier = Modifier.size(20.dp)
                     )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 4.dp, y = (-4).dp)
-                            .size(14.dp)
-                            .clip(CircleShape)
-                            .background(DangerText),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = "1", fontSize = 8.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                    }
                 }
             }
         }
 
         OrderCategoryTabs(
             selectedTab = "Chờ lấy hàng",
-            onNavigateToTab = onNavigateToTab
+            onNavigateToTab = onNavigateToTab,
+            modifier = Modifier.offset(y = 4.dp)
         )
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+        Column(
+            modifier = Modifier.offset(y = (-12).dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PetShopTextField(
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                PetShopTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 label = "",
@@ -234,12 +231,12 @@ fun PreparingOrdersScreen(
             filteredList.forEach { order ->
                 ShopeeOrderCard(
                     order = order,
-                    cartViewModel = cartViewModel,
-                    onViewDetail = {
+                    onDetail = {
                         Toast.makeText(context, "Chi tiết đơn hàng #${order["id"]}", Toast.LENGTH_SHORT).show()
                     }
                 )
             }
+        }
         }
     }
 }
