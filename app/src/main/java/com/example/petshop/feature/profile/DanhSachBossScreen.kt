@@ -34,7 +34,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 fun DanhSachBossScreen(
     onBack: () -> Unit,
     onNavigateToAddPet: () -> Unit,
-    onNavigateToPetDetail: () -> Unit,
+    onNavigateToPetDetail: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -48,39 +48,6 @@ fun DanhSachBossScreen(
 
         db.collection("Thong_Tin_Thu_Cung")
             .whereEqualTo("ma_tai_khoan", userId)
-            .get()
-            .addOnSuccessListener { snapshot ->
-                if (snapshot.isEmpty) {
-                    // Seed sample pets to Firestore for this account so user has test data immediately
-                    val pet1Id = db.collection("Thong_Tin_Thu_Cung").document().id
-                    val pet2Id = db.collection("Thong_Tin_Thu_Cung").document().id
-
-                    val pet1 = PetModel(
-                        ma_Thong_Tin_Thu_Cung = pet1Id,
-                        ma_tai_khoan = userId,
-                        ten_thu_cung = "Miu",
-                        tuoi_thu_cung = "5 tháng",
-                        can_nang_thu_cung = "3.5",
-                        gioi_tinh_thu_cung = "Cái",
-                        loai_thu_cung = "Mèo Anh lông ngắn"
-                    )
-                    val pet2 = PetModel(
-                        ma_Thong_Tin_Thu_Cung = pet2Id,
-                        ma_tai_khoan = userId,
-                        ten_thu_cung = "Bơ",
-                        tuoi_thu_cung = "1 tuổi",
-                        can_nang_thu_cung = "4.2",
-                        gioi_tinh_thu_cung = "Đực",
-                        loai_thu_cung = "Chó Poodle"
-                    )
-
-                    db.collection("Thong_Tin_Thu_Cung").document(pet1Id).set(pet1)
-                    db.collection("Thong_Tin_Thu_Cung").document(pet2Id).set(pet2)
-                }
-            }
-
-        db.collection("Thong_Tin_Thu_Cung")
-            .whereEqualTo("ma_tai_khoan", userId)
             .addSnapshotListener { snapshot, error ->
                 isLoading = false
                 if (error != null) {
@@ -89,7 +56,10 @@ fun DanhSachBossScreen(
                 }
                 if (snapshot != null) {
                     val list = snapshot.documents.mapNotNull { doc ->
-                        doc.toObject(PetModel::class.java)
+                        val item = doc.toObject(PetModel::class.java)
+                        item?.copy(
+                            ma_Thong_Tin_Thu_Cung = if (!item.ma_Thong_Tin_Thu_Cung.isNullOrBlank()) item.ma_Thong_Tin_Thu_Cung else doc.id
+                        )
                     }
                     petList = list
                 }
@@ -309,6 +279,9 @@ fun DanhSachBossScreen(
                             if (isPriority) AdminMaroon.copy(alpha = 0.5f) else BorderDivider,
                             RoundedCornerShape(24.dp)
                         )
+                        .clickable {
+                            onNavigateToPetDetail(pet.ma_Thong_Tin_Thu_Cung)
+                        }
                         .padding(18.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -347,10 +320,11 @@ fun DanhSachBossScreen(
                                     .clip(CircleShape)
                                     .background(DangerBg)
                                     .clickable {
-                                        if (pet.ma_Thong_Tin_Thu_Cung.isNotBlank()) {
+                                        val petId = pet.ma_Thong_Tin_Thu_Cung
+                                        if (petId.isNotBlank()) {
                                             FirebaseFirestore.getInstance()
                                                 .collection("Thong_Tin_Thu_Cung")
-                                                .document(pet.ma_Thong_Tin_Thu_Cung)
+                                                .document(petId)
                                                 .delete()
                                                 .addOnSuccessListener {
                                                     Toast.makeText(context, "Đã xóa hồ sơ ${pet.ten_thu_cung}", Toast.LENGTH_SHORT).show()
@@ -406,13 +380,15 @@ fun DanhSachBossScreen(
                                         fontWeight = FontWeight.Bold,
                                         color = PrimaryText
                                     )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(SecondarySurface)
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(text = pet.gioi_tinh_thu_cung, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
+                                    if (pet.gioi_tinh_thu_cung.isNotBlank()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(SecondarySurface)
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(text = pet.gioi_tinh_thu_cung, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
+                                        }
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
@@ -423,11 +399,15 @@ fun DanhSachBossScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Box(modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(SecondarySurface).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                                        Text(text = "📅 ${pet.tuoi_thu_cung}", fontSize = 10.sp, color = SecondaryText, fontWeight = FontWeight.Medium)
+                                    if (pet.tuoi_thu_cung.isNotBlank()) {
+                                        Box(modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(SecondarySurface).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                                            Text(text = "📅 ${pet.tuoi_thu_cung}", fontSize = 10.sp, color = SecondaryText, fontWeight = FontWeight.Medium)
+                                        }
                                     }
-                                    Box(modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(SecondarySurface).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                                        Text(text = "⚖️ ${pet.can_nang_thu_cung} kg", fontSize = 10.sp, color = SecondaryText, fontWeight = FontWeight.Medium)
+                                    if (pet.can_nang_thu_cung.isNotBlank()) {
+                                        Box(modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(SecondarySurface).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                                            Text(text = "⚖️ ${pet.can_nang_thu_cung} kg", fontSize = 10.sp, color = SecondaryText, fontWeight = FontWeight.Medium)
+                                        }
                                     }
                                 }
                             }
@@ -439,7 +419,7 @@ fun DanhSachBossScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(
-                                onClick = { onNavigateToPetDetail() },
+                                onClick = { onNavigateToPetDetail(pet.ma_Thong_Tin_Thu_Cung) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(46.dp),

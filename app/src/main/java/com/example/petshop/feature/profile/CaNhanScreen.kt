@@ -37,7 +37,6 @@ fun CaNhanScreen(
     onNavigateToChangePassword: () -> Unit,
     onNavigateToPetDetail: () -> Unit,
     onNavigateToPetList: () -> Unit,
-    onNavigateToMembership: () -> Unit,
     onNavigateToPetPoints: () -> Unit,
     onNavigateToHelpCenter: () -> Unit,
     onNavigateToNotificationSettings: () -> Unit,
@@ -356,7 +355,6 @@ fun CaNhanScreen(
                         .clip(RoundedCornerShape(24.dp))
                         .background(CardSurface)
                         .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                        .clickable { onNavigateToMembership() }
                         .padding(16.dp)
                 ) {
                     Row(
@@ -410,29 +408,6 @@ fun CaNhanScreen(
                                     color = PrimaryText
                                 )
                             }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(SecondarySoft)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_paw),
-                                        contentDescription = null,
-                                        tint = SecondarySoftText,
-                                        modifier = Modifier.size(10.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Sen Chu Đáo",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = SecondarySoftText
-                                    )
-                                }
-                            }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "📞 ${if (userPhone.isNotBlank()) userPhone else "Chưa cập nhật SĐT"}",
@@ -455,8 +430,8 @@ fun CaNhanScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_camera),
-                                contentDescription = "Edit",
+                                painter = painterResource(id = R.drawable.ic_chevron_right),
+                                contentDescription = "Edit Profile",
                                 tint = PrimaryCTA,
                                 modifier = Modifier.size(20.dp)
                             )

@@ -51,7 +51,6 @@ import com.example.petshop.feature.profile.ChiTietBossScreen
 import com.example.petshop.feature.profile.ChinhSuaBossScreen
 import com.example.petshop.feature.profile.DanhSachBossScreen
 import com.example.petshop.feature.profile.ThemBossScreen
-import com.example.petshop.feature.profile.HangThanhVienScreen
 import com.example.petshop.feature.profile.ViPetPointsScreen
 import com.example.petshop.feature.profile.LichSuPetPointsScreen
 import com.example.petshop.feature.profile.TrungTamTroGiupScreen
@@ -62,6 +61,7 @@ import com.example.petshop.feature.profile.NgoaiTuyenScreen
 import com.example.petshop.feature.profile.ThongBaoScreen
 import com.example.petshop.feature.profile.PhuongThucThanhToanScreen
 import com.example.petshop.feature.ai.AiAssistantHubScreen
+import com.example.petshop.feature.ai.ExpertConsultationChatScreen
 import com.example.petshop.feature.order.AllOrdersScreen
 import com.example.petshop.feature.order.PendingOrdersScreen
 import com.example.petshop.feature.order.PreparingOrdersScreen
@@ -96,6 +96,7 @@ sealed class AppScreen {
     object OrderSuccess : AppScreen()
     object CaNhan : AppScreen()
     object Assistant : AppScreen()
+    data class SupportChat(val initialQuery: String = "") : AppScreen()
     object Wishlist : AppScreen()
     object AiChat : AppScreen()
     object ChinhSuaHoSo : AppScreen()
@@ -107,7 +108,6 @@ sealed class AppScreen {
     object ChinhSuaBoss : AppScreen()
     object DanhSachBoss : AppScreen()
     object ThemBoss : AppScreen()
-    object HangThanhVien : AppScreen()
     object ViPetPoints : AppScreen()
     object LichSuPetPoints : AppScreen()
     object TrungTamTroGiup : AppScreen()
@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
                 val wishlistViewModel: WishlistViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
                 val favoritedIds by wishlistViewModel.danhSachMaYeuThich.collectAsState()
                 var aiChatInitialPrompt by remember { mutableStateOf("") }
+                var selectedPetId by remember { mutableStateOf("") }
 
                 val checkAuthAndProceed: (() -> Unit) -> Unit = { action ->
                     if (FirebaseAuth.getInstance().currentUser == null) {
@@ -490,9 +491,6 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToPetList = {
                                         currentScreen = AppScreen.DanhSachBoss
                                     },
-                                    onNavigateToMembership = {
-                                        currentScreen = AppScreen.HangThanhVien
-                                    },
                                     onNavigateToPetPoints = {
                                         currentScreen = AppScreen.ViPetPoints
                                     },
@@ -602,7 +600,8 @@ class MainActivity : ComponentActivity() {
                             is AppScreen.AllOrders -> {
                                 AllOrdersScreen(
                                     onBack = { currentScreen = AppScreen.CaNhan },
-                                    onNavigateToTab = navigateToOrderTab
+                                    onNavigateToTab = navigateToOrderTab,
+                                    onNavigateToChat = { currentScreen = AppScreen.SupportChat("") }
                                 )
                             }
                             is AppScreen.PendingOrders -> {
@@ -614,7 +613,8 @@ class MainActivity : ComponentActivity() {
                             is AppScreen.PreparingOrders -> {
                                 PreparingOrdersScreen(
                                     onBack = { currentScreen = AppScreen.CaNhan },
-                                    onNavigateToTab = navigateToOrderTab
+                                    onNavigateToTab = navigateToOrderTab,
+                                    onNavigateToChat = { currentScreen = AppScreen.SupportChat("") }
                                 )
                             }
                             is AppScreen.ShippingOrders -> {
@@ -705,16 +705,18 @@ class MainActivity : ComponentActivity() {
                             }
                             is AppScreen.ChinhSuaBoss -> {
                                 ChinhSuaBossScreen(
+                                    petId = selectedPetId,
                                     onBack = {
                                         currentScreen = AppScreen.ChiTietBoss
                                     },
                                     onSaveSuccess = {
-                                        currentScreen = AppScreen.ChiTietBoss
+                                        currentScreen = AppScreen.DanhSachBoss
                                     }
                                 )
                             }
                             is AppScreen.ChiTietBoss -> {
                                 ChiTietBossScreen(
+                                    petId = selectedPetId,
                                     onBack = {
                                         currentScreen = AppScreen.DanhSachBoss
                                     },
@@ -731,7 +733,8 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToAddPet = {
                                         currentScreen = AppScreen.ThemBoss
                                     },
-                                    onNavigateToPetDetail = {
+                                    onNavigateToPetDetail = { petId ->
+                                        selectedPetId = petId
                                         currentScreen = AppScreen.ChiTietBoss
                                     }
                                 )
@@ -743,13 +746,6 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onPetAdded = {
                                         currentScreen = AppScreen.DanhSachBoss
-                                    }
-                                )
-                            }
-                            is AppScreen.HangThanhVien -> {
-                                HangThanhVienScreen(
-                                    onBack = {
-                                        currentScreen = AppScreen.CaNhan
                                     }
                                 )
                             }
@@ -791,7 +787,21 @@ class MainActivity : ComponentActivity() {
                                 TrungTamTroGiupScreen(
                                     onBack = {
                                         currentScreen = AppScreen.CaNhan
+                                    },
+                                    onNavigateToChat = {
+                                        currentScreen = AppScreen.SupportChat("")
+                                    },
+                                    onStartChatWithQuery = { query ->
+                                        currentScreen = AppScreen.SupportChat(query)
                                     }
+                                )
+                            }
+                            is AppScreen.SupportChat -> {
+                                ExpertConsultationChatScreen(
+                                    onBack = { currentScreen = AppScreen.TrungTamTroGiup },
+                                    initialQuery = (currentScreen as AppScreen.SupportChat).initialQuery,
+                                    onNavigateToCart = { checkAuthAndProceed { currentScreen = AppScreen.Cart } },
+                                    onNavigateToReturns = { currentScreen = AppScreen.ReturnsOrders }
                                 )
                             }
                             is AppScreen.BaoTri -> {

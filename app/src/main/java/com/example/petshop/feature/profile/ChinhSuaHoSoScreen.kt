@@ -25,6 +25,10 @@ import androidx.compose.ui.unit.sp
 import com.example.petshop.R
 import com.example.petshop.ui.components.PetShopTextField
 import com.example.petshop.ui.theme.*
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 
 @Composable
 fun ChinhSuaHoSoScreen(
@@ -32,12 +36,29 @@ fun ChinhSuaHoSoScreen(
     onSaveSuccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var fullName by remember { mutableStateOf("Nguyễn Thùy Linh") }
-    var nickname by remember { mutableStateOf("Linh Sen Cưng") }
-    var phoneNumber by remember { mutableStateOf("0987 654 321") }
-    var email by remember { mutableStateOf("thuylinh.pet@email.com") }
-    var selectedGender by remember { mutableStateOf("Nữ") }
-    var birthDate by remember { mutableStateOf("18/06/1998") }
+    val currentUser = FirebaseAuth.getInstance().currentUser
+    var fullName by remember { mutableStateOf(currentUser?.displayName ?: "") }
+    var phoneNumber by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(currentUser?.email ?: "") }
+    var isLoading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentUser) {
+        val uid = currentUser?.uid ?: ""
+        if (uid.isNotBlank()) {
+            FirebaseFirestore.getInstance().collection("accounts").document(uid).get()
+                .addOnSuccessListener { doc ->
+                    if (doc.exists()) {
+                        val name = doc.getString("ten_tai_khoan") ?: doc.getString("ho_ten") ?: doc.getString("fullName")
+                        val phone = doc.getString("so_dien_thoai") ?: doc.getString("phone")
+                        val em = doc.getString("email")
+
+                        if (!name.isNullOrBlank()) fullName = name
+                        if (!phone.isNullOrBlank()) phoneNumber = phone
+                        if (!em.isNullOrBlank()) email = em
+                    }
+                }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -191,17 +212,6 @@ fun ChinhSuaHoSoScreen(
                 )
             }
 
-            // Biệt danh bé cưng hay gọi
-            Column {
-                PetShopTextField(
-                    value = nickname,
-                    onValueChange = { nickname = it },
-                    label = "Biệt danh bé cưng hay gọi",
-                    placeholder = "Nhập biệt danh",
-                    trailingLabel = "Tối đa 20 ký tự"
-                )
-            }
-
             // Số điện thoại
             Column {
                 Row(
@@ -217,39 +227,41 @@ fun ChinhSuaHoSoScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(SuccessBg)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
+                if (phoneNumber.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_shield_check),
-                                contentDescription = null,
-                                tint = SuccessText,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Đã xác thực",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SuccessText
-                            )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(SuccessBg)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_shield_check),
+                                    contentDescription = null,
+                                    tint = SuccessText,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Đã xác thực",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SuccessText
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Email with Change Button
+            // Email
             Column {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -263,92 +275,6 @@ fun ChinhSuaHoSoScreen(
                             placeholder = "Nhập email"
                         )
                     }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Text(
-                        text = "Thay đổi",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SecondarySoftText,
-                        modifier = Modifier
-                            .clickable { /* Change email action */ }
-                            .padding(4.dp)
-                    )
-                }
-            }
-
-            // Giới tính
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Giới tính",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SecondaryText
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    val genders = listOf("Nữ", "Nam", "Khác")
-                    genders.forEach { gender ->
-                        val isSelected = selectedGender == gender
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (isSelected) PrimaryCTA else SecondarySurface)
-                                .border(
-                                    1.dp,
-                                    if (isSelected) PrimaryCTA else BorderDivider,
-                                    RoundedCornerShape(14.dp)
-                                )
-                                .clickable { selectedGender = gender },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = when (gender) {
-                                    "Nữ" -> "♀ Nữ"
-                                    "Nam" -> "♂ Nam"
-                                    else -> "♡ Khác"
-                                },
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isSelected) OnPrimaryText else SecondaryText
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Ngày sinh nhật Sen
-            Column {
-                PetShopTextField(
-                    value = birthDate,
-                    onValueChange = { birthDate = it },
-                    label = "Ngày sinh nhật Sen",
-                    placeholder = "DD/MM/YYYY"
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_leaf),
-                        contentDescription = null,
-                        tint = PrimaryCTA,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "Avocado gửi quà bất ngờ cho bé cưng vào tháng sinh nhật bạn",
-                        fontSize = 11.sp,
-                        color = MutedText
-                    )
                 }
             }
         }
@@ -411,9 +337,9 @@ fun ChinhSuaHoSoScreen(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "✓ Đã kết nối an toàn",
+                        text = if (email.isNotBlank()) "✓ Đã kết nối ($email)" else "Chưa kết nối",
                         fontSize = 11.sp,
-                        color = SuccessText,
+                        color = if (email.isNotBlank()) SuccessText else MutedText,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -485,7 +411,36 @@ fun ChinhSuaHoSoScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Button(
-                onClick = { onSaveSuccess() },
+                onClick = {
+                    val uid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+                    if (uid.isNotBlank()) {
+                        isLoading = true
+                        val updateMap = mapOf(
+                            "ten_tai_khoan" to fullName.trim(),
+                            "so_dien_thoai" to phoneNumber.trim(),
+                            "email" to email.trim()
+                        )
+                        FirebaseFirestore.getInstance().collection("accounts").document(uid)
+                            .set(updateMap, SetOptions.merge())
+                            .addOnSuccessListener {
+                                isLoading = false
+                                if (fullName.isNotBlank()) {
+                                    val profileUpdates = UserProfileChangeRequest.Builder()
+                                        .setDisplayName(fullName.trim())
+                                        .build()
+                                    FirebaseAuth.getInstance().currentUser?.updateProfile(profileUpdates)
+                                }
+                                onSaveSuccess()
+                            }
+                            .addOnFailureListener {
+                                isLoading = false
+                                onSaveSuccess()
+                            }
+                    } else {
+                        onSaveSuccess()
+                    }
+                },
+                enabled = !isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -493,7 +448,7 @@ fun ChinhSuaHoSoScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryCTA)
             ) {
                 Text(
-                    text = "💾 Lưu thay đổi",
+                    text = if (isLoading) "Đang lưu..." else "💾 Lưu thay đổi",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = OnPrimaryText

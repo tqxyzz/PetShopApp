@@ -23,9 +23,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.petshop.R
-import com.example.petshop.feature.cart.CartViewModel
 import com.example.petshop.ui.components.PetShopTextField
 import com.example.petshop.ui.theme.*
 import com.google.firebase.auth.FirebaseAuth
@@ -35,8 +33,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 fun AllOrdersScreen(
     onBack: () -> Unit,
     onNavigateToTab: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    cartViewModel: CartViewModel = viewModel()
+    onNavigateToChat: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
@@ -104,83 +102,88 @@ fun AllOrdersScreen(
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
             .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        ShopeeOrderHeader(onBack = onBack)
+        ShopeeOrderHeader(onBack = onBack, onNavigateToChat = onNavigateToChat)
 
         OrderCategoryTabs(
             selectedTab = "Tất cả",
-            onNavigateToTab = onNavigateToTab
+            onNavigateToTab = onNavigateToTab,
+            modifier = Modifier.offset(y = 4.dp)
         )
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+        Column(
+            modifier = Modifier.offset(y = (-12).dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PetShopTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                label = "",
-                placeholder = "Tìm đơn hàng theo mã đơn...",
-                leadingIconRes = R.drawable.ic_filter
-            )
-        }
-
-        if (isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(40.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = PrimaryCTA)
-            }
-        } else if (filteredList.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .shadow(2.dp, RoundedCornerShape(20.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(CardSurface)
-                    .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
-                    .padding(36.dp),
-                contentAlignment = Alignment.Center
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                PetShopTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = "",
+                    placeholder = "Tìm đơn hàng theo mã đơn...",
+                    leadingIconRes = R.drawable.ic_filter
+                )
+            }
+
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(40.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_shopping_bag),
-                        contentDescription = null,
-                        tint = MutedText,
-                        modifier = Modifier.size(44.dp)
-                    )
-                    Text(
-                        text = "Chưa có đơn hàng nào",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryText
-                    )
-                    Text(
-                        text = "Tất cả các đơn hàng bạn đặt sẽ xuất hiện tại đây.",
-                        fontSize = 12.sp,
-                        color = MutedText,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    CircularProgressIndicator(color = PrimaryCTA)
+                }
+            } else if (filteredList.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .shadow(2.dp, RoundedCornerShape(20.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(CardSurface)
+                        .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
+                        .padding(36.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_shopping_bag),
+                            contentDescription = null,
+                            tint = MutedText,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Text(
+                            text = "Chưa có đơn hàng nào",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryText
+                        )
+                        Text(
+                            text = "Tất cả các đơn hàng bạn đặt sẽ xuất hiện tại đây.",
+                            fontSize = 12.sp,
+                            color = MutedText,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                filteredList.forEach { order ->
+                    ShopeeOrderCard(
+                        order = order,
+                        onDetail = {
+                            Toast.makeText(context, "Chi tiết đơn hàng #${order["id"]}", Toast.LENGTH_SHORT).show()
+                        }
                     )
                 }
-            }
-        } else {
-            filteredList.forEach { order ->
-                ShopeeOrderCard(
-                    order = order,
-                    cartViewModel = cartViewModel,
-                    onViewDetail = {
-                        Toast.makeText(context, "Chi tiết đơn hàng #${order["id"]}", Toast.LENGTH_SHORT).show()
-                    }
-                )
             }
         }
     }
