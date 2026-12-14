@@ -11,13 +11,23 @@ object UserAccountUtils {
      */
     fun fetchCurrentAccountId(onResult: (String) -> Unit) {
         val currentUser = FirebaseAuth.getInstance().currentUser
-        val userEmail = currentUser?.email?.trim()
+        val userEmail = currentUser?.email?.trim()?.lowercase()
 
         if (!userEmail.isNullOrBlank()) {
+            // Map sample emails directly to sample ma_tai_khoan for seamless integration
+            if (userEmail == "trinhquy@gmail.com") {
+                onResult("acc_002")
+                return
+            }
+            if (userEmail == "admin@petshop.com") {
+                onResult("acc_001")
+                return
+            }
+
             try {
                 val db = FirebaseFirestore.getInstance()
                 db.collection("accounts")
-                    .whereEqualTo("email", userEmail)
+                    .whereEqualTo("email", currentUser.email?.trim())
                     .get()
                     .addOnSuccessListener { snapshot ->
                         if (snapshot != null && !snapshot.isEmpty) {
@@ -27,16 +37,16 @@ object UserAccountUtils {
                                 return@addOnSuccessListener
                             }
                         }
-                        onResult("acc_002")
+                        onResult(currentUser.uid)
                     }
                     .addOnFailureListener {
-                        onResult("acc_002")
+                        onResult(currentUser.uid)
                     }
             } catch (e: Exception) {
-                onResult("acc_002")
+                onResult(currentUser.uid)
             }
         } else {
-            onResult("acc_002")
+            onResult("user_default")
         }
     }
 }

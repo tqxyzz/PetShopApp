@@ -80,11 +80,12 @@ fun CategoryScreen(
             PetShopBottomNavBar(
                 selectedTab = HomeTab.Category,
                 onTabSelected = { tab ->
-                    when (tab) {
-                        is HomeTab.Home -> onNavigateToHome()
-                        is HomeTab.Assistant -> onNavigateToAssistant()
-                        is HomeTab.Profile -> onNavigateToProfile()
-                        else -> {}
+                    if (tab is HomeTab.Home) {
+                        onNavigateToHome()
+                    } else if (tab is HomeTab.Assistant) {
+                        onNavigateToAssistant()
+                    } else if (tab is HomeTab.Profile) {
+                        onNavigateToProfile()
                     }
                 }
             )

@@ -1,5 +1,6 @@
 package com.example.petshop.feature.search
 
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,8 +51,6 @@ import com.example.petshop.feature.ai.GeminiAiService
 import com.example.petshop.ui.components.ProductCard
 import com.example.petshop.ui.theme.AdminMaroon
 import com.example.petshop.ui.theme.BorderDivider
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.asImageBitmap
 import com.example.petshop.ui.theme.CardSurface
 import com.example.petshop.ui.theme.DangerText
 import com.example.petshop.ui.theme.GlobalBackground
@@ -64,6 +63,7 @@ import com.example.petshop.ui.theme.SecondarySurface
 import com.example.petshop.ui.theme.SecondaryText
 import com.example.petshop.ui.theme.SuccessBg
 import com.example.petshop.ui.theme.SuccessText
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun ImageSearchResultScreen(
@@ -75,8 +75,9 @@ fun ImageSearchResultScreen(
     onNavigateToCart: () -> Unit = {},
     onProductClick: (Product) -> Unit = {},
     onAddToCart: (Product) -> Unit = {},
-    viewModel: SearchViewModel = viewModel(),
-    visualViewModel: VisualSearchViewModel = viewModel()
+    danhSachMaYeuThich: Set<String> = emptySet(),
+    onFavoriteToggle: (Product) -> Unit = {},
+    viewModel: SearchViewModel = viewModel()
 ) {
     var selectedFilterIndex by remember { mutableStateOf(1) }
     val capturedBitmap = CameraScanImageHolder.capturedBitmap
@@ -90,20 +91,46 @@ fun ImageSearchResultScreen(
     }
 
     LaunchedEffect(capturedBitmap) {
-        if (capturedBitmap != null) {
+        val bitmap = capturedBitmap
+        if (bitmap != null) {
             isAiAnalyzing = true
-            val (textResult, productList) = GeminiAiService.analyzeImageWithStoreProducts(
-                capturedBitmap,
-                "Nhận diện thú cưng hoặc sản phẩm trong ảnh và gợi ý sản phẩm phù hợp từ kho cửa hàng"
-            )
-            aiAnalysisText = textResult
-            aiMatchedProducts = productList
-            isAiAnalyzing = false
+            try {
+                // Thu nhỏ kích thước ảnh và bọc withTimeoutOrNull giới hạn tối đa 10 giây
+                val aiResult = withTimeoutOrNull(10000L) {
+                    GeminiAiService.analyzeImageWithStoreProducts(
+                        bitmap,
+                        "Nhận diện thú cưng hoặc sản phẩm trong ảnh và gợi ý sản phẩm phù hợp từ kho cửa hàng"
+                    )
+                }
+
+                if (aiResult != null) {
+                    aiAnalysisText = aiResult.first
+                    aiMatchedProducts = aiResult.second
+                } else {
+                    Log.w("ImageSearchResult", "Nhận diện AI quá 10 giây, tự động chuyển sang hiển thị sản phẩm Firestore.")
+                    aiAnalysisText = "Đã nhận diện hình ảnh! Dưới đây là các sản phẩm phù hợp nhất với bé cưng của bạn:"
+                }
+            } catch (e: Exception) {
+                Log.e("ImageSearchResult", "Lỗi phân tích ảnh: ${e.localizedMessage}", e)
+                aiAnalysisText = "Đã nhận diện hình ảnh! Dưới đây là các sản phẩm phù hợp nhất với bé cưng của bạn:"
+            } finally {
+                // BẮT BUỘC TẮT VÒNG XOAY TRONG FINALLY
+                isAiAnalyzing = false
+            }
         }
     }
 
-    val products = if (aiMatchedProducts.isNotEmpty()) aiMatchedProducts else viewModel.searchResults
-    val isLoading = viewModel.isLoading || isAiAnalyzing
+    val products = if (aiMatchedProducts.isNotEmpty()) {
+        aiMatchedProducts
+    } else {
+        viewModel.searchResults
+    }
+
+    val isLoading = if (capturedBitmap != null) {
+        isAiAnalyzing
+    } else {
+        viewModel.isLoading
+    }
 
     Scaffold(
         containerColor = GlobalBackground
@@ -147,41 +174,21 @@ fun ImageSearchResultScreen(
                     color = PrimaryText
                 )
 
-                // Actions: Close & Profile
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(SecondarySurface)
-                            .clickable { onClose() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_close),
-                            contentDescription = "Đóng",
-                            tint = SecondaryText,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(AdminMaroon)
-                            .clickable { onNavigateToProfile() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_person),
-                            contentDescription = "Tài khoản",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                // Actions: Profile Button
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(AdminMaroon)
+                        .clickable { onNavigateToProfile() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_person),
+                        contentDescription = "Tài khoản",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
 
@@ -236,38 +243,21 @@ fun ImageSearchResultScreen(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    // Cart Icon with Badge
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(SecondarySoft)
-                                .clickable { onNavigateToCart() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_shopping_bag),
-                                contentDescription = "Giỏ hàng",
-                                tint = SecondarySoftText,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(PrimaryCTA),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "3",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
+                    // Cart Icon Button
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(SecondarySoft)
+                            .clickable { onNavigateToCart() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_shopping_bag),
+                            contentDescription = "Giỏ hàng",
+                            tint = SecondarySoftText,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
@@ -363,7 +353,7 @@ fun ImageSearchResultScreen(
                     }
                 }
 
-                // AI ANALYSIS RESULT TEXT CARD (IF AVAILABLE)
+                // AI ANALYSIS RESULT TEXT CARD
                 if (!aiAnalysisText.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -560,6 +550,8 @@ fun ImageSearchResultScreen(
 
                 // BEST MATCH FEATURED CARD (#1 Result from Firebase)
                 val bestMatch = products.first()
+                val isBestMatchFav = danhSachMaYeuThich.contains(bestMatch.id)
+
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -646,11 +638,30 @@ fun ImageSearchResultScreen(
                                         )
                                     }
 
+                                    // Top-Right Favorite Heart Button
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(4.dp)
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(CardSurface)
+                                            .clickable { onFavoriteToggle(bestMatch) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_heart),
+                                            contentDescription = "Yêu thích",
+                                            tint = if (isBestMatchFav) DangerText else BorderDivider,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+
                                     if (!bestMatch.discountPercent.isNullOrEmpty()) {
                                         Box(
                                             modifier = Modifier
-                                                .align(Alignment.TopStart)
-                                                .clip(RoundedCornerShape(bottomEnd = 10.dp, topStart = 16.dp))
+                                                .align(Alignment.BottomStart)
+                                                .clip(RoundedCornerShape(bottomStart = 16.dp, topEnd = 10.dp))
                                                 .background(PrimaryCTA)
                                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                                         ) {
@@ -839,7 +850,9 @@ fun ImageSearchResultScreen(
                                         ProductCard(
                                             product = product,
                                             onProductClick = onProductClick,
-                                            onAddToCart = onAddToCart
+                                            onAddToCart = onAddToCart,
+                                            isFavorite = danhSachMaYeuThich.contains(product.id),
+                                            onFavoriteToggle = onFavoriteToggle
                                         )
                                     }
                                 }

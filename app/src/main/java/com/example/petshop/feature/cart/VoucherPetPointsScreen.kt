@@ -1,77 +1,111 @@
 package com.example.petshop.feature.cart
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.petshop.R
-import com.example.petshop.ui.theme.AdminMaroon
-import com.example.petshop.ui.theme.BorderDivider
-import com.example.petshop.ui.theme.CardSurface
-import com.example.petshop.ui.theme.DangerText
-import com.example.petshop.ui.theme.GlobalBackground
-import com.example.petshop.ui.theme.MutedText
-import com.example.petshop.ui.theme.PlaceholderText
-import com.example.petshop.ui.theme.PrimaryCTA
-import com.example.petshop.ui.theme.PrimaryText
-import com.example.petshop.ui.theme.SecondarySoft
-import com.example.petshop.ui.theme.SecondarySoftText
-import com.example.petshop.ui.theme.SecondarySurface
-import com.example.petshop.ui.theme.SecondaryText
-import com.example.petshop.ui.theme.SuccessBg
-import com.example.petshop.ui.theme.SuccessText
+import com.example.petshop.data.model.VoucherDetail
+import com.example.petshop.data.model.sampleVoucherDetails
+import com.example.petshop.feature.checkout.CheckoutViewModel
+import com.example.petshop.ui.theme.*
+import com.google.firebase.firestore.FirebaseFirestore
+
+fun parseMinOrder(voucher: VoucherDetail): Int {
+    val cond = (voucher.dieuKienKhuyenMai + " " + voucher.subtitle).lowercase()
+    when {
+        cond.contains("150") || cond.contains("150.000") -> return 150000
+        cond.contains("450") || cond.contains("450.000") -> return 450000
+        cond.contains("100") || cond.contains("100.000") -> return 100000
+        cond.contains("250") || cond.contains("250.000") -> return 250000
+        cond.contains("200") || cond.contains("200.000") -> return 200000
+        else -> {
+            if (cond.contains("điểm") || cond.contains("point") || cond.contains("không yêu cầu")) return 0
+            val cleaned = cond.replace("[^0-9]".toRegex(), "")
+            if (cleaned.isEmpty()) return 0
+            val valInt = cleaned.toIntOrNull() ?: 0
+            return if (valInt in 1..999) valInt * 1000 else valInt
+        }
+    }
+}
+
+fun calculateVoucherDiscount(voucher: VoucherDetail, subtotal: Int): Int {
+    val code = voucher.chuongTrinhKhuyenMai.uppercase()
+    val id = voucher.id.lowercase()
+    val title = voucher.title.lowercase()
+
+    val rawDiscount = when {
+        id.contains("vc_1") || code.contains("FREESHIP") -> 30000
+        id.contains("vc_2") || code.contains("WELCOME") -> 50000
+        id.contains("vc_3") || code.contains("ROYAL") -> {
+            val calc = (subtotal * 15) / 100
+            if (calc > 100000) 100000 else calc
+        }
+        id.contains("vc_4") || code.contains("FIRST") -> 20000
+        id.contains("vc_5") || code.contains("POINTS") -> 30000
+        title.contains("%") -> {
+            val calc = (subtotal * 15) / 100
+            if (calc > 100000) 100000 else calc
+        }
+        else -> {
+            CartViewModel.parsePrice(voucher.hanMucKhuyenMai).let { if (it > 0) it else 30000 }
+        }
+    }
+
+    return if (rawDiscount > subtotal) subtotal else rawDiscount
+}
 
 @Composable
 fun VoucherPetPointsScreen(
     onBack: () -> Unit = {},
     onConfirm: () -> Unit = {},
-    onNavigateToProfile: () -> Unit = {}
+    onNavigateToProfile: () -> Unit = {},
+    cartViewModel: CartViewModel = viewModel(),
+    checkoutViewModel: CheckoutViewModel = viewModel()
 ) {
-    var promoCodeInput by remember { mutableStateOf("") }
-    var isPointsEnabled by remember { mutableStateOf(true) }
-    var selectedFreeshipIndex by remember { mutableStateOf(0) }
-    var selectedShopVoucherIndex by remember { mutableStateOf(0) }
+    val context = LocalContext.current
+    var isPointsEnabled by remember { mutableStateOf(cartViewModel.isUsePoints) }
+    var selectedVoucherAmount by remember { mutableStateOf(cartViewModel.selectedVoucherDiscount) }
+    var selectedVoucherId by remember { mutableStateOf<String?>(null) }
+
+    var voucherList by remember { mutableStateOf<List<VoucherDetail>>(sampleVoucherDetails) }
+    val subtotal = cartViewModel.calculateSubtotal()
+
+    LaunchedEffect(Unit) {
+        FirebaseFirestore.getInstance().collection("promotions")
+            .get()
+            .addOnSuccessListener { result ->
+                val list = result.documents.mapNotNull { doc ->
+                    doc.toObject(VoucherDetail::class.java)?.copy(id = doc.id)
+                }
+                if (list.isNotEmpty()) {
+                    voucherList = list
+                }
+            }
+    }
+
+    val totalSaving = selectedVoucherAmount + if (isPointsEnabled) 15000 else 0
 
     Scaffold(
         bottomBar = {
-            // Fixed Bottom Action Bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -94,7 +128,7 @@ fun VoucherPetPointsScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Đã chọn 2 voucher + 1.500 điểm",
+                                text = "Giảm ${CartViewModel.formatPrice(selectedVoucherAmount)} + ${if (isPointsEnabled) "15.000đ điểm" else "0đ điểm"}",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = SecondaryText
@@ -104,7 +138,7 @@ fun VoucherPetPointsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(text = "Tiết kiệm: ", fontSize = 12.sp, color = SecondaryText)
                             Text(
-                                text = "75.000đ",
+                                text = CartViewModel.formatPrice(totalSaving),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = DangerText
@@ -114,14 +148,19 @@ fun VoucherPetPointsScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Confirm Primary Button
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
                             .clip(RoundedCornerShape(24.dp))
                             .background(PrimaryCTA)
-                            .clickable { onConfirm() },
+                            .clickable {
+                                cartViewModel.selectedVoucherDiscount = selectedVoucherAmount
+                                cartViewModel.isUsePoints = isPointsEnabled
+                                checkoutViewModel.selectedVoucherDiscount = selectedVoucherAmount
+                                checkoutViewModel.isUsePoints = isPointsEnabled
+                                onConfirm()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -159,7 +198,6 @@ fun VoucherPetPointsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Back Button
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -177,119 +215,30 @@ fun VoucherPetPointsScreen(
                 }
 
                 Text(
-                    text = "Khuyen Mai Va Pet Points",
+                    text = "Khuyến Mãi & Pet Points",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText
                 )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(SecondarySurface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = "?", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(AdminMaroon)
-                            .clickable { onNavigateToProfile() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_person),
-                            contentDescription = "Tài khoản",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-
-            // Coupon Code Input Section
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(AdminMaroon)
+                        .clickable { onNavigateToProfile() },
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        painter = painterResource(id = R.drawable.ic_ticket),
-                        contentDescription = null,
-                        tint = PrimaryCTA,
+                        painter = painterResource(id = R.drawable.ic_person),
+                        contentDescription = "Tài khoản",
+                        tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Nhập mã khuyến mãi",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryText
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(SecondarySurface)
-                            .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        if (promoCodeInput.isEmpty()) {
-                            Text(
-                                text = "NHẬP MÃ ƯU ĐÃI HOẶC N...",
-                                fontSize = 13.sp,
-                                color = PlaceholderText
-                            )
-                        }
-                        BasicTextField(
-                            value = promoCodeInput,
-                            onValueChange = { promoCodeInput = it },
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryText
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(PrimaryCTA)
-                            .clickable { }
-                            .padding(horizontal = 20.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Áp dụng",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // PET POINTS REDEMPTION CARD
             Box(
@@ -321,19 +270,6 @@ fun VoucherPetPointsScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryText
                             )
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(SuccessBg)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "Thành viên VIP",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SuccessText
-                                )
-                            }
                         }
 
                         Switch(
@@ -349,232 +285,89 @@ fun VoucherPetPointsScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Số dư: 3.250 điểm (~32.500đ)",
+                        text = "Số dư: 3.250 điểm (~32.500đ) • Giảm 15.000đ khi bật",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = SecondaryText
                     )
+                }
+            }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-                    // Points Input Field
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(CardSurface)
-                                .border(1.dp, BorderDivider, RoundedCornerShape(16.dp))
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "1.500 ",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = PrimaryText
-                                )
-                                Text(
-                                    text = "điểm (-15.000đ)",
-                                    fontSize = 12.sp,
-                                    color = MutedText
-                                )
+            // SECTION: Chọn Voucher từ Firebase với kiểm tra điều kiện (Đơn tối thiểu)
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = "🎟", fontSize = 18.sp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Chọn mã giảm giá Avocado",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryText
+                        )
+                    }
+                    Text(
+                        text = "Đơn hàng: ${CartViewModel.formatPrice(subtotal)}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryCTA
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Option: Không dùng voucher
+                VoucherOptionCard(
+                    iconText = "0đ",
+                    tagText = "Mặc định",
+                    title = "Không dùng voucher",
+                    subtitle = "Giảm 0đ cho đơn hàng",
+                    isSelected = selectedVoucherId == null && selectedVoucherAmount == 0,
+                    onClick = {
+                        selectedVoucherId = null
+                        selectedVoucherAmount = 0
+                        cartViewModel.selectedVoucherDiscount = 0
+                        checkoutViewModel.selectedVoucherDiscount = 0
+                    }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                voucherList.forEach { voucher ->
+                    val minOrder = parseMinOrder(voucher)
+                    val discountVal = calculateVoucherDiscount(voucher, subtotal)
+                    val isEligible = subtotal >= minOrder
+                    val isSelected = selectedVoucherId == voucher.id
+
+                    VoucherOptionCard(
+                        iconText = voucher.iconEmoji,
+                        tagText = voucher.badge1,
+                        title = voucher.title,
+                        subtitle = voucher.dieuKienKhuyenMai.ifEmpty { voucher.subtitle },
+                        isSelected = isSelected,
+                        isEligible = isEligible,
+                        onClick = {
+                            if (!isEligible) {
+                                Toast.makeText(
+                                    context,
+                                    "Đơn hàng chưa đạt giá trị tối thiểu (${CartViewModel.formatPrice(minOrder)}) để áp dụng mã này!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                selectedVoucherId = voucher.id
+                                selectedVoucherAmount = discountVal
+                                cartViewModel.selectedVoucherDiscount = discountVal
+                                checkoutViewModel.selectedVoucherDiscount = discountVal
+                                Toast.makeText(context, "Đã áp dụng mã ${voucher.chuongTrinhKhuyenMai} thành công!", Toast.LENGTH_SHORT).show()
                             }
                         }
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(SecondarySoft)
-                                .clickable { }
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Tối đa",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SecondarySoftText
-                            )
-                        }
-                    }
-
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_leaf),
-                            contentDescription = null,
-                            tint = SuccessText,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Tích thêm +120 điểm khi bạn hoàn tất đơn hàng này",
-                            fontSize = 11.sp,
-                            color = SecondaryText
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // SECTION: Mã Miễn Phí Vận Chuyển
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = "🚚", fontSize = 18.sp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Mã Miễn Phí Vận Chuyển",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
-                    }
-                    Text(
-                        text = "Áp dụng tối đa 1 mã",
-                        fontSize = 11.sp,
-                        color = MutedText
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Freeship Option 1
-                VoucherOptionCard(
-                    iconText = "FREE",
-                    tagText = "Toàn quốc",
-                    title = "Freeship Toàn Quốc",
-                    subtitle = "Giảm tối đa 30.000đ cho đơn từ...",
-                    expiryText = "⏰ Còn 3 ngày",
-                    isSelected = selectedFreeshipIndex == 0,
-                    onClick = { selectedFreeshipIndex = 0 }
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Freeship Option 2
-                VoucherOptionCard(
-                    iconText = "2H",
-                    tagText = "Hỏa tốc",
-                    title = "Freeship Hỏa Tốc 2H",
-                    subtitle = "Giảm 25.000đ cho đơn từ 400.000đ",
-                    expiryText = "⏰ Hết hạn hôm nay",
-                    isSelected = selectedFreeshipIndex == 1,
-                    onClick = { selectedFreeshipIndex = 1 }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // SECTION: Voucher Avocado Mall & Shop
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_ticket),
-                            contentDescription = null,
-                            tint = PrimaryCTA,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Voucher Avocado Mall & Shop",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
-                    }
-                    Text(
-                        text = "Áp dụng tối đa 1 mã",
-                        fontSize = 11.sp,
-                        color = MutedText
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Shop Voucher 1
-                VoucherOptionCard(
-                    iconText = "PATE",
-                    tagText = "Hot Deal Sen Cưng",
-                    title = "Giảm 30.000đ đơn thức ăn & pate",
-                    subtitle = "Đơn tối thiểu 500.000đ",
-                    expiryText = "📅 HSD: 30/11/2024",
-                    isSelected = selectedShopVoucherIndex == 0,
-                    onClick = { selectedShopVoucherIndex = 0 }
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Shop Voucher 2
-                VoucherOptionCard(
-                    iconText = "10%",
-                    tagText = "Đồ cho mèo",
-                    title = "Giảm 10% (Tối đa 50.000đ)",
-                    subtitle = "Áp dụng đơn từ 350.000đ",
-                    expiryText = "⏰ Còn 5 ngày",
-                    isSelected = selectedShopVoucherIndex == 1,
-                    onClick = { selectedShopVoucherIndex = 1 }
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Shop Voucher 3 (Disabled / Needs more amount)
-                VoucherOptionCard(
-                    iconText = "-50K",
-                    tagText = "Đơn lớn",
-                    title = "Giảm 50.000đ cho đơn từ 799.000đ",
-                    subtitle = "Cần mua thêm 146.000đ để áp dụng",
-                    actionButtonText = "Mua thêm",
-                    isSelected = false,
-                    onClick = { }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // TIP BOX FOR SEN
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SuccessBg)
-                    .padding(14.dp)
-            ) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_bulb),
-                        contentDescription = null,
-                        tint = SuccessText,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Mẹo cho Sen: Kết hợp Mã Freeship + Voucher Shop + Điểm thưởng giúp bạn tiết kiệm tối đa lên đến 35% hóa đơn!",
-                        fontSize = 12.sp,
-                        color = SuccessText,
-                        lineHeight = 16.sp
-                    )
                 }
             }
 
@@ -589,117 +382,110 @@ fun VoucherOptionCard(
     tagText: String,
     title: String,
     subtitle: String,
-    expiryText: String? = null,
-    actionButtonText: String? = null,
     isSelected: Boolean = false,
+    isEligible: Boolean = true,
     onClick: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, RoundedCornerShape(16.dp), ambientColor = BorderDivider)
+            .shadow(if (isEligible) 2.dp else 0.dp, RoundedCornerShape(16.dp), ambientColor = BorderDivider)
             .clip(RoundedCornerShape(16.dp))
-            .background(CardSurface)
+            .background(if (isEligible) CardSurface else GlobalBackground)
             .border(
                 1.dp,
-                if (isSelected) PrimaryCTA else BorderDivider,
+                when {
+                    !isEligible -> BorderDivider.copy(alpha = 0.5f)
+                    isSelected -> PrimaryCTA
+                    else -> BorderDivider
+                },
                 RoundedCornerShape(16.dp)
             )
             .clickable { onClick() }
-            .padding(12.dp)
+            .padding(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Icon Square Box
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(52.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(SecondarySurface),
+                    .background(if (isEligible) SecondarySurface else SecondarySurface.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = iconText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = SecondarySoftText
-                    )
-                }
+                Text(
+                    text = iconText,
+                    fontSize = if (iconText.length > 2) 11.sp else 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isEligible) SecondarySoftText else MutedText
+                )
             }
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Voucher Details
             Column(modifier = Modifier.weight(1f)) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(SecondarySurface)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = tagText,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SecondarySoftText
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (isEligible) SecondarySoft else SecondarySurface)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = tagText,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isEligible) SecondarySoftText else MutedText
+                        )
+                    }
+
+                    if (!isEligible) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFFFEE2E2))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "Chưa đủ điều kiện đơn",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DangerText
+                            )
+                        }
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
                     text = title,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PrimaryText
+                    color = if (isEligible) PrimaryText else MutedText
                 )
 
-                Spacer(modifier = Modifier.height(1.dp))
+                Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = if (actionButtonText != null) DangerText else MutedText
-                )
-
-                if (expiryText != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = expiryText,
-                        fontSize = 10.sp,
-                        color = MutedText
-                    )
-                }
-            }
-
-            // Radio Button or Buy More Button
-            if (actionButtonText != null) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(SecondarySurface)
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = actionButtonText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SecondarySoftText
-                    )
-                }
-            } else {
-                RadioButton(
-                    selected = isSelected,
-                    onClick = onClick,
-                    colors = RadioButtonDefaults.colors(
-                        selectedColor = PrimaryCTA,
-                        unselectedColor = BorderDivider
-                    )
+                    color = if (isEligible) MutedText else MutedText.copy(alpha = 0.5f)
                 )
             }
+
+            RadioButton(
+                selected = isSelected && isEligible,
+                onClick = onClick,
+                enabled = isEligible,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = PrimaryCTA,
+                    unselectedColor = BorderDivider,
+                    disabledUnselectedColor = BorderDivider.copy(alpha = 0.3f)
+                )
+            )
         }
     }
 }

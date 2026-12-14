@@ -436,7 +436,14 @@ fun ShippingAddressScreen(
                             if (isSel) PrimaryCTA else BorderDivider,
                             RoundedCornerShape(20.dp)
                         )
-                        .clickable { selectedDelivery = title }
+                        .clickable {
+                            selectedDelivery = title
+                            viewModel.selectedShippingOptionIndex = when {
+                                title.contains("Hỏa tốc", true) -> 0
+                                title.contains("Nhanh", true) || title.contains("Tiêu chuẩn", true) -> 1
+                                else -> 2
+                            }
+                        }
                         .padding(16.dp)
                 ) {
                     Row(
@@ -451,7 +458,14 @@ fun ShippingAddressScreen(
                         ) {
                             RadioButton(
                                 selected = isSel,
-                                onClick = { selectedDelivery = title },
+                                onClick = {
+                                    selectedDelivery = title
+                                    viewModel.selectedShippingOptionIndex = when {
+                                        title.contains("Hỏa tốc", true) -> 0
+                                        title.contains("Nhanh", true) || title.contains("Tiêu chuẩn", true) -> 1
+                                        else -> 2
+                                    }
+                                },
                                 colors = RadioButtonDefaults.colors(selectedColor = PrimaryCTA)
                             )
                             Column {

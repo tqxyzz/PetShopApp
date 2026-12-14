@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -20,14 +19,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.petshop.R
+import com.example.petshop.ui.components.PetShopTextField
 import com.example.petshop.ui.theme.*
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -73,20 +71,20 @@ fun ShippingOrdersScreen(
             .fillMaxSize()
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+            .padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(CardSurface)
                     .border(1.dp, BorderDivider, CircleShape)
@@ -95,32 +93,32 @@ fun ShippingOrdersScreen(
             ) {
                 Text(
                     text = "‹",
-                    fontSize = 26.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText,
-                    modifier = Modifier.padding(bottom = 2.dp)
+                    modifier = Modifier.padding(bottom = 4.dp)
                 )
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "Đơn hàng của tôi",
-                    fontSize = 17.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryText
                 )
                 Text(
-                    text = "Đơn hàng đang trên đường giao đến bạn",
-                    fontSize = 10.sp,
+                    text = "Các đơn hàng đang được giao đến bạn",
+                    fontSize = 11.sp,
                     color = MutedText
                 )
             }
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(SecondarySoft)
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -137,63 +135,25 @@ fun ShippingOrdersScreen(
             onNavigateToTab = onNavigateToTab
         )
 
-        Spacer(modifier = Modifier.height(2.dp))
-
-        // Compact Search Bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 20.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(CardSurface)
-                    .border(1.dp, BorderDivider, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_filter),
-                    contentDescription = "Search",
-                    tint = MutedText,
-                    modifier = Modifier.size(18.dp)
-                )
-
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (searchQuery.isEmpty()) {
-                        Text(
-                            text = "Tìm theo mã đơn hoặc tên sản phẩm...",
-                            fontSize = 13.sp,
-                            color = PlaceholderText
-                        )
-                    }
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        singleLine = true,
-                        textStyle = TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = PrimaryText
-                        ),
-                        cursorBrush = SolidColor(PrimaryText),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
+            PetShopTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = "",
+                placeholder = "Tìm theo mã đơn hoặc tên sản phẩm...",
+                leadingIconRes = R.drawable.ic_filter
+            )
         }
-
-        Spacer(modifier = Modifier.height(4.dp))
 
         if (isLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(30.dp),
+                    .padding(40.dp),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator(color = PrimaryCTA)
@@ -202,33 +162,33 @@ fun ShippingOrdersScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                    .clip(RoundedCornerShape(18.dp))
+                    .padding(horizontal = 20.dp)
+                    .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                    .clip(RoundedCornerShape(24.dp))
                     .background(CardSurface)
-                    .border(1.dp, BorderDivider, RoundedCornerShape(18.dp))
-                    .padding(24.dp),
+                    .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
+                    .padding(36.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_truck),
                         contentDescription = null,
                         tint = MutedText,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(40.dp)
                     )
                     Text(
                         text = "Chưa có đơn hàng đang giao",
-                        fontSize = 14.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = PrimaryText
                     )
                     Text(
-                        text = "Các đơn hàng đang được shipper vận chuyển sẽ hiển thị ở đây.",
-                        fontSize = 11.sp,
+                        text = "Các đơn hàng đang được shipper vận chuyển sẽ hiển thị tại đây.",
+                        fontSize = 12.sp,
                         color = MutedText,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
@@ -239,14 +199,14 @@ fun ShippingOrdersScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .shadow(3.dp, RoundedCornerShape(18.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                        .clip(RoundedCornerShape(18.dp))
+                        .padding(horizontal = 20.dp)
+                        .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
+                        .clip(RoundedCornerShape(24.dp))
                         .background(CardSurface)
-                        .border(1.dp, BorderDivider, RoundedCornerShape(18.dp))
-                        .padding(14.dp)
+                        .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
+                        .padding(18.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -254,23 +214,31 @@ fun ShippingOrdersScreen(
                         ) {
                             Text(
                                 text = "${order["id"]} • ${order["date"]}",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryText
                             )
 
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(SecondarySoft)
-                                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(SuccessBg)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
-                                Text(
-                                    text = "🚚 ${order["status"]}",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SecondarySoftText
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_truck),
+                                        contentDescription = null,
+                                        tint = SuccessText,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "🚚 ${order["status"]}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SuccessText
+                                    )
+                                }
                             }
                         }
 
@@ -279,15 +247,15 @@ fun ShippingOrdersScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = "Tổng tiền: ${order["total"]}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
+                            Text(text = "Tổng tiền: ${order["total"]}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
 
                             Button(
-                                onClick = { Toast.makeText(context, "Theo dõi vận chuyển", Toast.LENGTH_SHORT).show() },
-                                modifier = Modifier.height(40.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                onClick = { Toast.makeText(context, "Chi tiết vận chuyển", Toast.LENGTH_SHORT).show() },
+                                modifier = Modifier.height(42.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryCTA)
                             ) {
-                                Text(text = "Xem vị trí ›", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = OnPrimaryText)
+                                Text(text = "Xem chi tiết ›", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = OnPrimaryText)
                             }
                         }
                     }

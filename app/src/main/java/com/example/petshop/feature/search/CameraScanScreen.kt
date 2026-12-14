@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.util.Log
 import android.widget.Toast
@@ -17,9 +18,6 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -48,12 +46,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.petshop.R
 import com.example.petshop.ui.theme.AdminMaroon
 import com.example.petshop.ui.theme.BorderDivider
@@ -85,15 +82,6 @@ import com.example.petshop.ui.theme.SecondarySurface
 import com.example.petshop.ui.theme.SecondaryText
 import com.example.petshop.ui.theme.SuccessBg
 import com.example.petshop.ui.theme.SuccessText
-import java.io.File
-
-fun imageProxyToBitmap(imageProxy: ImageProxy): Bitmap {
-    val planeProxy = imageProxy.planes[0]
-    val buffer = planeProxy.buffer
-    val bytes = ByteArray(buffer.remaining())
-    buffer.get(bytes)
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-}
 
 @Composable
 fun CameraScanScreen(
@@ -166,6 +154,7 @@ fun CameraScanScreen(
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var isTorchOn by remember { mutableStateOf(false) }
     var cameraLensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
+    var dangChupAnh by remember { mutableStateOf(false) }
 
     // Scanning animation laser position
     val infiniteTransition = rememberInfiniteTransition(label = "scan_line")
@@ -180,50 +169,59 @@ fun CameraScanScreen(
     )
 
     val capturePhoto = {
-        val capture = imageCapture
-        if (capture == null) {
-            Toast.makeText(context, "Camera chưa sẵn sàng, vui lòng thử lại!", Toast.LENGTH_SHORT).show()
-            Log.e("CameraScan", "imageCapture == null")
+        if (dangChupAnh) {
+            // Tránh bấm đúp liên tục
         } else {
-            try {
+            val capture = imageCapture
+            if (capture == null) {
+                Toast.makeText(context, "Camera chưa sẵn sàng, vui lòng thử lại!", Toast.LENGTH_SHORT).show()
+                Log.e("CameraScan", "imageCapture == null")
+            } else {
+                dangChupAnh = true
                 Toast.makeText(context, "Đang chụp ảnh...", Toast.LENGTH_SHORT).show()
-                val fileAnhTam = File(context.cacheDir, "camera_scan_${System.currentTimeMillis()}.jpg")
-                val outputOptions = ImageCapture.OutputFileOptions.Builder(fileAnhTam).build()
                 val executor = ContextCompat.getMainExecutor(context)
 
                 capture.takePicture(
-                    outputOptions,
                     executor,
-                    object : ImageCapture.OnImageSavedCallback {
-                        override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureSuccess(image: ImageProxy) {
                             try {
-                                val bitmap = BitmapFactory.decodeFile(fileAnhTam.absolutePath)
-                                if (bitmap != null) {
-                                    CameraScanImageHolder.capturedBitmap = bitmap
-                                    onCapture()
-                                } else {
-                                    Toast.makeText(context, "Lỗi đọc file ảnh vừa chụp!", Toast.LENGTH_SHORT).show()
-                                    Log.e("CameraScan", "BitmapFactory.decodeFile trả về null")
-                                    onCapture()
+                                val planeProxy = image.planes[0]
+                                val buffer = planeProxy.buffer
+                                val bytes = ByteArray(buffer.remaining())
+                                buffer.get(bytes)
+                                val rawBitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+
+                                if (rawBitmap != null) {
+                                    val matrix = Matrix()
+                                    matrix.postRotate(image.imageInfo.rotationDegrees.toFloat())
+                                    val rotatedBitmap = Bitmap.createBitmap(
+                                        rawBitmap,
+                                        0,
+                                        0,
+                                        rawBitmap.width,
+                                        rawBitmap.height,
+                                        matrix,
+                                        true
+                                    )
+                                    CameraScanImageHolder.capturedBitmap = rotatedBitmap
                                 }
                             } catch (ex: Exception) {
-                                Toast.makeText(context, "Lỗi giải mã ảnh: ${ex.localizedMessage}", Toast.LENGTH_SHORT).show()
-                                Log.e("CameraScan", "Lỗi decode file ảnh: ${ex.localizedMessage}", ex)
+                                Log.e("CameraScan", "Lỗi decode ImageProxy: ${ex.localizedMessage}", ex)
+                            } finally {
+                                image.close()
+                                dangChupAnh = false
                                 onCapture()
                             }
                         }
 
                         override fun onError(exception: ImageCaptureException) {
+                            dangChupAnh = false
                             Toast.makeText(context, "Lỗi chụp ảnh: ${exception.localizedMessage}", Toast.LENGTH_SHORT).show()
                             Log.e("CameraScan", "ImageCaptureException: ${exception.localizedMessage}", exception)
-                            onCapture()
                         }
                     }
                 )
-            } catch (e: Exception) {
-                Toast.makeText(context, "Lỗi khởi tạo file chụp: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-                Log.e("CameraScan", "Lỗi tạo file ảnh tạm: ${e.localizedMessage}", e)
-                onCapture()
             }
         }
     }
@@ -268,44 +266,24 @@ fun CameraScanScreen(
                     color = PrimaryText
                 )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(SecondarySurface)
-                            .clickable { onClose() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_close),
-                            contentDescription = "Đóng",
-                            tint = SecondaryText,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(AdminMaroon)
-                            .clickable { onNavigateToProfile() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_person),
-                            contentDescription = "Tài khoản",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(AdminMaroon)
+                        .clickable { onNavigateToProfile() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_person),
+                        contentDescription = "Tài khoản",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
 
-            // MAIN CAMERA VIEWFINDER CONTAINER (CameraX Integration)
+            // MAIN CAMERA VIEWFINDER CONTAINER
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -621,10 +599,7 @@ fun CameraScanScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(if (isSelected) PrimaryCTA else SecondarySoft)
-                            .clickable {
-                                selectedCategoryIndex = index
-                                viewModel.selectedCategoryFilter = title
-                            }
+                            .clickable { selectedCategoryIndex = index }
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                     ) {
                         Text(
@@ -692,19 +667,12 @@ fun CameraScanScreen(
                             .background(PrimaryCTA),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (viewModel.isAnalyzing) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_paw),
-                                contentDescription = "Chụp ảnh quét",
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_paw),
+                            contentDescription = "Chụp ảnh quét",
+                            tint = Color.White,
+                            modifier = Modifier.size(32.dp)
+                        )
                     }
                 }
 

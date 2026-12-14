@@ -31,8 +31,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.example.petshop.R
 import com.example.petshop.ui.theme.AdminMaroon
 import com.example.petshop.ui.theme.BorderDivider
@@ -222,7 +224,7 @@ fun OrderSuccessScreen(
                         color = SecondaryText
                     )
                     Text(
-                        text = "#AVO-982415",
+                        text = viewModel.createdOrderId,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = DangerText
@@ -342,6 +344,71 @@ fun OrderSuccessScreen(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = SecondarySoftText
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    viewModel.checkoutItems.forEachIndexed { idx, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFFFFF7F2))
+                                    .border(1.dp, BorderDivider, RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (item.product.imageUrl.isNotEmpty()) {
+                                    AsyncImage(
+                                        model = item.product.imageUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text(text = if (item.product.petType == "dog") "🐶" else "🐱", fontSize = 18.sp)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.product.title,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${item.selectedVariant} • x${item.quantity}",
+                                    fontSize = 11.sp,
+                                    color = MutedText
+                                )
+                            }
+
+                            Text(
+                                text = item.product.currentPrice,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryCTA
+                            )
+                        }
+
+                        if (idx < viewModel.checkoutItems.size - 1) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(BorderDivider.copy(alpha = 0.5f))
                             )
                         }
                     }

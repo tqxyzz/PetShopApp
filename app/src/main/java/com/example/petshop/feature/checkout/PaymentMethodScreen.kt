@@ -304,47 +304,65 @@ fun PaymentMethodScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Product Thumbnails Stack
-                        Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
-                            items.take(3).forEach { item ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFFFFF7F2))
-                                        .border(1.dp, BorderDivider, RoundedCornerShape(8.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (item.product.imageUrl.isNotEmpty()) {
-                                        AsyncImage(
-                                            model = item.product.imageUrl,
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
-                                        Text(text = if (item.product.petType == "dog") "🐶" else "🐱", fontSize = 20.sp)
-                                    }
+                    items.forEachIndexed { idx, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFFFFF7F2))
+                                    .border(1.dp, BorderDivider, RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (item.product.imageUrl.isNotEmpty()) {
+                                    AsyncImage(
+                                        model = item.product.imageUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text(text = if (item.product.petType == "dog") "🐶" else "🐱", fontSize = 20.sp)
                                 }
                             }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.product.title,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Phân loại: ${item.selectedVariant} • SL: x${item.quantity}",
+                                    fontSize = 11.sp,
+                                    color = MutedText
+                                )
+                            }
+
+                            Text(
+                                text = item.product.currentPrice,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryCTA
+                            )
                         }
 
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = items.firstOrNull()?.product?.title ?: "Gói yêu thương Boss",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${viewModel.recipientName} • ${viewModel.recipientPhone}",
-                                fontSize = 11.sp,
-                                color = MutedText
+                        if (idx < items.size - 1) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(BorderDivider.copy(alpha = 0.5f))
                             )
                         }
                     }

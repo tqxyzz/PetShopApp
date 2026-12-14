@@ -49,7 +49,7 @@ fun ProductCard(
     onProductClick: (Product) -> Unit,
     onAddToCart: (Product) -> Unit,
     isFavorite: Boolean = false,
-    onFavoriteToggle: ((Product) -> Unit)? = null,
+    onFavoriteToggle: (Product) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -59,15 +59,15 @@ fun ProductCard(
             .clip(RoundedCornerShape(20.dp))
             .background(CardSurface)
             .border(1.dp, BorderDivider, RoundedCornerShape(20.dp))
-            .clickable { onProductClick(product) }
     ) {
         Column {
-            // Product Image Container
+            // Product Image Container (Clickable for details)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(140.dp)
-                    .background(Color(0xFFFFF7F2)),
+                    .background(Color(0xFFFFF7F2))
+                    .clickable { onProductClick(product) },
                 contentAlignment = Alignment.Center
             ) {
                 if (product.imageUrl.isNotEmpty()) {
@@ -128,9 +128,7 @@ fun ProductCard(
                         .shadow(4.dp, CircleShape)
                         .clip(CircleShape)
                         .background(CardSurface)
-                        .clickable {
-                            onFavoriteToggle?.invoke(product)
-                        },
+                        .clickable { onFavoriteToggle(product) },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -144,51 +142,59 @@ fun ProductCard(
 
             // Product Details Content
             Column(
-                modifier = Modifier.padding(12.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
             ) {
-                Text(
-                    text = product.brand,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MutedText,
-                    letterSpacing = 0.5.sp
-                )
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Text(
-                    text = product.title,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onProductClick(product) }
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_star),
-                        contentDescription = null,
-                        tint = Color(0xFFFFB800),
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
                     Text(
-                        text = "${product.rating}",
-                        fontSize = 11.sp,
+                        text = product.brand,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFB45309)
+                        color = MutedText,
+                        letterSpacing = 0.5.sp
                     )
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
                     Text(
-                        text = " | Đã bán ${product.soldCount}",
-                        fontSize = 11.sp,
-                        color = MutedText
+                        text = product.title,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_star),
+                            contentDescription = null,
+                            tint = Color(0xFFFFB800),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "${product.rating}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFB45309)
+                        )
+                        Text(
+                            text = " | Đã bán ${product.soldCount}",
+                            fontSize = 11.sp,
+                            color = MutedText
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -198,7 +204,9 @@ fun ProductCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier.clickable { onProductClick(product) }
+                    ) {
                         Text(
                             text = product.currentPrice,
                             fontSize = 15.sp,
@@ -227,6 +235,7 @@ fun ProductCard(
                         }
                     }
 
+                    // Cart Button (Independent click - opens QuickAddVariantBottomSheet)
                     Box(
                         modifier = Modifier
                             .size(36.dp)

@@ -32,6 +32,15 @@ class WishlistViewModel : ViewModel() {
         langNgheDanhSachYeuThich()
     }
 
+    private fun layMaTaiKhoanHienTai(): String {
+        val user = FirebaseAuth.getInstance().currentUser
+        return if (user != null && user.uid.isNotBlank()) {
+            user.uid
+        } else {
+            "guest_user"
+        }
+    }
+
     /**
      * Tải danh sách tất cả sản phẩm thật từ Firestore collection "products"
      */
@@ -41,16 +50,23 @@ class WishlistViewModel : ViewModel() {
                 val db = FirebaseFirestore.getInstance()
                 db.collection("products").get().addOnSuccessListener { snapshot ->
                     if (snapshot != null && !snapshot.isEmpty) {
-                        val list = snapshot.documents.mapNotNull { doc ->
+                        val list = mutableListOf<Product>()
+                        for (doc in snapshot.documents) {
                             try {
-                                doc.toObject(Product::class.java)?.copy(id = doc.id)
+                                val item = doc.toObject(Product::class.java)?.copy(id = doc.id)
+                                if (item != null) {
+                                    list.add(item)
+                                }
                             } catch (e: Exception) {
-                                null
+                                Log.w(LOG_TAG, "Bỏ qua doc lỗi: ${e.localizedMessage}")
                             }
                         }
                         if (list.isNotEmpty()) {
                             _tatCaSanPham.value = list
                             capNhatDanhSachSanPhamYeuThich(_danhSachMaYeuThich.value, list)
+                        } else {
+                            _tatCaSanPham.value = sampleProducts
+                            capNhatDanhSachSanPhamYeuThich(_danhSachMaYeuThich.value, sampleProducts)
                         }
                     } else {
                         _tatCaSanPham.value = sampleProducts
@@ -68,36 +84,36 @@ class WishlistViewModel : ViewModel() {
     }
 
     /**
-     * Lắng nghe biến động danh sách mã yêu thích từ Firestore (favorites/uid)
+     * Lắng nghe biến động danh sách yêu thích từ Firestore collection "favorites" theo "ma_tai_khoan"
      */
-    private fun langNgheDanhSachYeuThich() {
-        val user = FirebaseAuth.getInstance().currentUser
-        val documentPath = if (user != null && user.uid.isNotBlank()) {
-            "favorites/${user.uid}"
-        } else {
-            "favorites/guest_user"
-        }
-
+    fun langNgheDanhSachYeuThich() {
+        val maTaiKhoan = layMaTaiKhoanHienTai()
         val db = FirebaseFirestore.getInstance()
-        val docRef = db.document(documentPath)
 
         listenerRegistration?.remove()
-        listenerRegistration = docRef.addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                Log.e(LOG_TAG, "Lỗi lắng nghe Firestore favorites: ${error.localizedMessage}")
-                return@addSnapshotListener
-            }
+        listenerRegistration = db.collection("favorites")
+            .whereEqualTo("ma_tai_khoan", maTaiKhoan)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.e(LOG_TAG, "Lỗi lắng nghe Firestore favorites: ${error.localizedMessage}")
+                    return@addSnapshotListener
+                }
 
-            if (snapshot != null && snapshot.exists()) {
-                val idsList = snapshot.get("productIds") as? List<*>
-                val setIds = idsList?.mapNotNull { it?.toString() }?.toSet() ?: emptySet()
-                _danhSachMaYeuThich.value = setIds
-                capNhatDanhSachSanPhamYeuThich(setIds, _tatCaSanPham.value)
-            } else {
-                _danhSachMaYeuThich.value = emptySet()
-                _danhSachSanPhamYeuThich.value = emptyList()
+                if (snapshot != null && !snapshot.isEmpty) {
+                    val tapMaSp = mutableSetOf<String>()
+                    for (doc in snapshot.documents) {
+                        val maSp = doc.getString("ma_san_pham") ?: ""
+                        if (maSp.isNotBlank()) {
+                            tapMaSp.add(maSp)
+                        }
+                    }
+                    _danhSachMaYeuThich.value = tapMaSp
+                    capNhatDanhSachSanPhamYeuThich(tapMaSp, _tatCaSanPham.value)
+                } else {
+                    _danhSachMaYeuThich.value = emptySet()
+                    _danhSachSanPhamYeuThich.value = emptyList()
+                }
             }
-        }
     }
 
     private fun capNhatDanhSachSanPhamYeuThich(ids: Set<String>, products: List<Product>) {
@@ -106,7 +122,12 @@ class WishlistViewModel : ViewModel() {
             return
         }
         val currentProds = if (products.isNotEmpty()) products else sampleProducts
-        val matched = currentProds.filter { ids.contains(it.id) }
+        val matched = mutableListOf<Product>()
+        for (p in currentProds) {
+            if (ids.contains(p.id)) {
+                matched.add(p)
+            }
+        }
         _danhSachSanPhamYeuThich.value = matched
     }
 
@@ -116,51 +137,72 @@ class WishlistViewModel : ViewModel() {
     fun batTatYeuThich(maSanPham: String) {
         if (maSanPham.isBlank()) return
 
+        val maTaiKhoan = layMaTaiKhoanHienTai()
+        val maYeuThich = "fav_${maTaiKhoan}_${maSanPham}"
         val currentSet = _danhSachMaYeuThich.value.toMutableSet()
+        val db = FirebaseFirestore.getInstance()
+
         if (currentSet.contains(maSanPham)) {
+            // Hủy tim: Xóa hẳn document đó khỏi Firestore
             currentSet.remove(maSanPham)
+            _danhSachMaYeuThich.value = currentSet
+            capNhatDanhSachSanPhamYeuThich(currentSet, _tatCaSanPham.value)
+
+            db.collection("favorites").document(maYeuThich).delete()
+                .addOnSuccessListener {
+                    Log.i(LOG_TAG, "Đã xóa thành công fav document: $maYeuThich")
+                }
+                .addOnFailureListener { e ->
+                    Log.e(LOG_TAG, "Lỗi xóa fav document: ${e.localizedMessage}")
+                }
         } else {
+            // Thả tim: Ghi mới document riêng biệt với đủ 4 trường
             currentSet.add(maSanPham)
+            _danhSachMaYeuThich.value = currentSet
+            capNhatDanhSachSanPhamYeuThich(currentSet, _tatCaSanPham.value)
+
+            val docData = hashMapOf(
+                "ma_san_pham" to maSanPham,
+                "ma_tai_khoan" to maTaiKhoan,
+                "ma_yeu_thich" to maYeuThich,
+                "ngay_yeu_thich" to System.currentTimeMillis()
+            )
+
+            db.collection("favorites").document(maYeuThich).set(docData)
+                .addOnSuccessListener {
+                    Log.i(LOG_TAG, "Đã thêm thành công fav document: $maYeuThich")
+                }
+                .addOnFailureListener { e ->
+                    Log.e(LOG_TAG, "Lỗi thêm fav document: ${e.localizedMessage}")
+                }
         }
-
-        _danhSachMaYeuThich.value = currentSet
-        capNhatDanhSachSanPhamYeuThich(currentSet, _tatCaSanPham.value)
-
-        dongBoLenFirestore(currentSet)
     }
 
     /**
      * Xóa toàn bộ sản phẩm khỏi danh sách yêu thích
      */
     fun xoaHetYeuThich() {
+        val maTaiKhoan = layMaTaiKhoanHienTai()
         _danhSachMaYeuThich.value = emptySet()
         _danhSachSanPhamYeuThich.value = emptyList()
 
-        dongBoLenFirestore(emptySet())
-    }
-
-    private fun dongBoLenFirestore(setIds: Set<String>) {
-        val user = FirebaseAuth.getInstance().currentUser
-        val documentPath = if (user != null && user.uid.isNotBlank()) {
-            "favorites/${user.uid}"
-        } else {
-            "favorites/guest_user"
-        }
-
         val db = FirebaseFirestore.getInstance()
-        val docRef = db.document(documentPath)
-
-        val mapData = hashMapOf(
-            "productIds" to setIds.toList(),
-            "updatedAt" to System.currentTimeMillis()
-        )
-
-        docRef.set(mapData)
-            .addOnSuccessListener {
-                Log.i(LOG_TAG, "Đã đồng bộ thành công danh sách yêu thích lên Firestore ($documentPath)")
+        db.collection("favorites")
+            .whereEqualTo("ma_tai_khoan", maTaiKhoan)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                if (snapshot != null && !snapshot.isEmpty) {
+                    val batch = db.batch()
+                    for (doc in snapshot.documents) {
+                        batch.delete(doc.reference)
+                    }
+                    batch.commit().addOnSuccessListener {
+                        Log.i(LOG_TAG, "Đã xóa toàn bộ favorites của $maTaiKhoan")
+                    }
+                }
             }
             .addOnFailureListener { e ->
-                Log.e(LOG_TAG, "Lỗi đồng bộ danh sách yêu thích lên Firestore: ${e.localizedMessage}")
+                Log.e(LOG_TAG, "Lỗi xóa toàn bộ favorites: ${e.localizedMessage}")
             }
     }
 
