@@ -126,7 +126,7 @@ fun CancelledOrdersScreen(
         ShopeeOrderHeader(onBack = onBack)
 
         // Horizontal Shopee Category Tabs
-        OrderCategoryTabs(
+        CancelledOrderCategoryTabs(
             selectedTab = "Đã hủy",
             onNavigateToTab = onNavigateToTab
         )
@@ -731,7 +731,7 @@ fun ShopeeOrderCard(
 }
 
 @Composable
-fun OrderCategoryTabs(
+fun CancelledOrderCategoryTabs(
     selectedTab: String,
     onNavigateToTab: (String) -> Unit
 ) {

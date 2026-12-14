@@ -311,11 +311,9 @@ class MainActivity : ComponentActivity() {
                                             cartViewModel.addToCart(prod)
                                         }
                                     },
-                                    onBuyNow = {
+                                    onBuyNow = { prod, qty, variant ->
                                         checkAuthAndProceed {
-                                            if (selectedProduct != null) {
-                                                cartViewModel.addToCart(selectedProduct!!)
-                                            }
+                                            cartViewModel.addToCart(prod, qty, variant)
                                             currentScreen = AppScreen.Cart
                                         }
                                     }
@@ -374,9 +372,6 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onNavigateToPetList = {
                                         currentScreen = AppScreen.DanhSachBoss
-                                    },
-                                    onNavigateToMembership = {
-                                        currentScreen = AppScreen.HangThanhVien
                                     },
                                     onNavigateToPetPoints = {
                                         currentScreen = AppScreen.ViPetPoints
