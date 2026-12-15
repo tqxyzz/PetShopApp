@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import com.example.petshop.utils.importProductsFromAssets
@@ -100,14 +101,14 @@ fun HomeScreen(
     danhSachMaYeuThich: Set<String> = emptySet(),
     onFavoriteToggle: (Product) -> Unit = {},
     onAddToCart: (Product) -> Unit = {},
-    viewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    viewModel: HomeViewModel? = if (LocalInspectionMode.current) null else androidx.lifecycle.viewmodel.compose.viewModel()
 ) {
     var selectedTab by remember { mutableStateOf<HomeTab>(HomeTab.Home) }
     var selectedPetTab by remember { mutableStateOf("cat") } // "cat" or "dog"
 
-    val allProducts = if (viewModel.productList.isNotEmpty()) viewModel.productList else sampleProducts
-    val flashSaleProducts = if (viewModel.flashSaleList.isNotEmpty()) viewModel.flashSaleList else sampleFlashSaleProducts
-    val categories = if (viewModel.categoryList.isNotEmpty()) viewModel.categoryList else sampleCategories
+    val allProducts = if (viewModel?.productList?.isNotEmpty() == true) viewModel.productList else sampleProducts
+    val flashSaleProducts = if (viewModel?.flashSaleList?.isNotEmpty() == true) viewModel.flashSaleList else sampleFlashSaleProducts
+    val categories = if (viewModel?.categoryList?.isNotEmpty() == true) viewModel.categoryList else sampleCategories
 
     Scaffold(
         bottomBar = {
@@ -1206,10 +1207,28 @@ fun BrandCard(
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Màn hình chính (Full UI)", showSystemUi = true, showBackground = true)
+@Preview(name = "Màn hình chính (Giao diện chuẩn)", showBackground = true)
 @Composable
 fun HomeScreenPreview() {
     PetShopTheme {
         HomeScreen()
     }
 }
+
+@Preview(name = "Banner Khuyến Mãi", showBackground = true)
+@Composable
+fun HomeHeroBannerPreview() {
+    PetShopTheme {
+        HomeHeroBanner()
+    }
+}
+
+@Preview(name = "Danh Mục Sản Phẩm", showBackground = true)
+@Composable
+fun HomeCategoriesSectionPreview() {
+    PetShopTheme {
+        HomeCategoriesSection()
+    }
+}
+

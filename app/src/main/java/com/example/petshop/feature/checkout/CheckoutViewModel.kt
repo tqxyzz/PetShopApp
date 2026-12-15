@@ -80,6 +80,7 @@ class CheckoutViewModel : ViewModel() {
             createdOrderId = "#AVO-${timestamp.toString().takeLast(6)}"
             val totalPaymentStr = CartViewModel.formatPrice(calculateTotalPayment())
             val currentDate = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
+            val currentTime = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
             val paymentMethodName = when (selectedPaymentMethodIndex) {
                 0 -> "COD"
                 1 -> "MoMo / ZaloPay"
@@ -97,6 +98,8 @@ class CheckoutViewModel : ViewModel() {
                 "tong_tien_don_hang" to totalPaymentStr,
                 "trang_thai_don_hang" to "Chờ xác nhận",
                 "ngay_dat_hang" to currentDate,
+                "thoi_gian" to currentTime,
+                "timestamp" to timestamp,
                 "phuong_thuc_thanh_toan" to paymentMethodName,
                 "shipper_note" to shipperNote
             )

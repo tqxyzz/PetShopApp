@@ -61,7 +61,8 @@ fun PreparingOrdersScreen(
                         if (status.contains("chuẩn bị", true) || status.contains("đóng gói", true) || status.contains("lấy hàng", true)) {
                             mapOf(
                                 "id" to (doc.getString("ma_don_hang") ?: doc.id),
-                                "date" to (doc.getString("ngay_dat_hang") ?: doc.getString("ngay_dat") ?: "Hôm nay"),
+                                "date" to (doc.getString("thoi_gian") ?: doc.getString("ngay_dat_hang") ?: doc.getString("ngay_dat") ?: "Hôm nay"),
+                                "thoi_gian" to (doc.getString("thoi_gian") ?: doc.getString("ngay_dat_hang") ?: ""),
                                 "status" to "Chờ lấy hàng",
                                 "payment" to (doc.getString("phuong_thuc_thanh_toan") ?: "COD"),
                                 "total" to (doc.get("tong_tien_don_hang")?.toString() ?: "0đ")

@@ -59,7 +59,8 @@ fun AllOrdersScreen(
                     val rawOrders = snapshot.documents.mapNotNull { doc ->
                         mapOf(
                             "id" to (doc.getString("ma_don_hang") ?: doc.id),
-                            "date" to (doc.getString("ngay_dat_hang") ?: doc.getString("ngay_dat") ?: "Hôm nay"),
+                            "date" to (doc.getString("thoi_gian") ?: doc.getString("ngay_dat_hang") ?: doc.getString("ngay_dat") ?: "Hôm nay"),
+                            "thoi_gian" to (doc.getString("thoi_gian") ?: doc.getString("ngay_dat_hang") ?: ""),
                             "status" to (doc.getString("trang_thai_don_hang") ?: "Chờ xác nhận"),
                             "payment" to (doc.getString("phuong_thuc_thanh_toan") ?: "COD"),
                             "total" to (doc.get("tong_tien_don_hang")?.toString() ?: "0đ")
