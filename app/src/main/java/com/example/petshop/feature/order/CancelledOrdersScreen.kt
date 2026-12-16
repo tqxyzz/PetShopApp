@@ -62,18 +62,22 @@ fun CancelledOrdersScreen(
                 if (error != null) return@addSnapshotListener
                 if (snapshot != null) {
                     val list = snapshot.documents.mapNotNull { doc ->
-                        val status = doc.getString("trang_thai_don_hang") ?: "Đã hủy"
-                        val total = doc.get("tong_tien_don_hang")?.toString() ?: "0đ"
-                        val orderId = doc.getString("ma_don_hang") ?: doc.id
-                        val payment = doc.getString("phuong_thuc_thanh_toan") ?: "COD"
-                        mapOf(
-                            "id" to orderId,
-                            "date" to (doc.getString("ngay_dat_hang") ?: "Hôm nay"),
-                            "status" to status,
-                            "payment" to payment,
-                            "total" to total,
-                            "docDbId" to doc.id
-                        )
+                        val status = doc.getString("trang_thai_don_hang") ?: ""
+                        if (status.contains("hủy", true)) {
+                            val orderDate = doc.getString("thoi_gian")
+                                ?: doc.getString("ngay_dat_hang")
+                                ?: doc.getString("ngay_dat")
+                                ?: "Hôm nay"
+                            mapOf(
+                                "id" to (doc.getString("ma_don_hang") ?: doc.id),
+                                "date" to orderDate,
+                                "thoi_gian" to (doc.getString("thoi_gian") ?: doc.getString("ngay_dat_hang") ?: ""),
+                                "status" to "Đã hủy",
+                                "payment" to (doc.getString("phuong_thuc_thanh_toan") ?: "COD"),
+                                "total" to (doc.get("tong_tien_don_hang")?.toString() ?: "0đ"),
+                                "docDbId" to doc.id
+                            )
+                        } else null
                     }
                     orderList = list
                 }
