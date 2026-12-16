@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
@@ -31,7 +32,7 @@ fun OrderCategoryTabs(
     onNavigateToTab: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tabs = listOf("Tất cả", "Chờ duyệt", "Đang chuẩn bị", "Đang giao", "Đánh giá", "Trả hàng")
+    val tabs = listOf("Tất cả", "Chờ duyệt", "Đang chuẩn bị", "Đang giao", "Đánh giá", "Trả hàng", "Đã hủy")
     val activeTab = when (selectedTab) {
         "Chờ xác nhận" -> "Chờ duyệt"
         "Chờ lấy hàng" -> "Đang chuẩn bị"
@@ -78,6 +79,7 @@ fun OrderCategoryTabs(
 fun ShopeeOrderCard(
     order: Map<String, Any>,
     onCancel: (() -> Unit)? = null,
+    onReorder: (() -> Unit)? = null,
     onDetail: () -> Unit = {}
 ) {
     Box(
@@ -219,9 +221,27 @@ fun ShopeeOrderCard(
                     }
                 }
 
+                onReorder?.let { reorderAction ->
+                    Button(
+                        onClick = reorderAction,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AdminMaroon)
+                    ) {
+                        Text(
+                            text = "🛒 Mua lại",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+
                 Button(
                     onClick = onDetail,
-                    modifier = if (onCancel == null) {
+                    modifier = if (onCancel == null && onReorder == null) {
                         Modifier.fillMaxWidth().height(40.dp)
                     } else {
                         Modifier.weight(1.2f).height(40.dp)
