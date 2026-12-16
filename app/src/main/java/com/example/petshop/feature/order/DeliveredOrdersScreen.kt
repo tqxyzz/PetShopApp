@@ -180,8 +180,7 @@ fun DeliveredOrdersScreen(
             filteredList.forEach { order ->
                 ShopeeOrderCard(
                     order = order,
-                    cartViewModel = cartViewModel,
-                    onViewDetail = {
+                    onDetail = {
                         Toast.makeText(context, "Chi tiết đơn hàng #${order["id"]}", Toast.LENGTH_SHORT).show()
                     }
                 )

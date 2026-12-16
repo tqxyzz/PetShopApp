@@ -22,14 +22,63 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.petshop.R
+import com.example.petshop.data.model.PetModel
 import com.example.petshop.ui.theme.*
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun ChiTietBossScreen(
+    petId: String = "",
     onBack: () -> Unit,
     onNavigateToEdit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val currentUser = FirebaseAuth.getInstance().currentUser
+    val userId = currentUser?.uid ?: ""
+
+    var petName by remember { mutableStateOf("") }
+    var petBreed by remember { mutableStateOf("") }
+    var petAge by remember { mutableStateOf("") }
+    var petWeight by remember { mutableStateOf("") }
+    var petGender by remember { mutableStateOf("Đực") }
+
+    LaunchedEffect(petId) {
+        val db = FirebaseFirestore.getInstance()
+        if (petId.isNotBlank()) {
+            db.collection("Thong_Tin_Thu_Cung").document(petId).get()
+                .addOnSuccessListener { doc ->
+                    if (doc.exists()) {
+                        val pet = doc.toObject(PetModel::class.java)
+                        if (pet != null) {
+                            petName = pet.ten_thu_cung
+                            petBreed = pet.loai_thu_cung
+                            petAge = pet.tuoi_thu_cung
+                            petWeight = pet.can_nang_thu_cung
+                            if (pet.gioi_tinh_thu_cung.isNotBlank()) petGender = pet.gioi_tinh_thu_cung
+                        }
+                    }
+                }
+        } else if (userId.isNotBlank()) {
+            db.collection("Thong_Tin_Thu_Cung")
+                .whereEqualTo("ma_tai_khoan", userId)
+                .get()
+                .addOnSuccessListener { snapshot ->
+                    if (snapshot != null && !snapshot.isEmpty) {
+                        val doc = snapshot.documents.first()
+                        val pet = doc.toObject(PetModel::class.java)
+                        if (pet != null) {
+                            petName = pet.ten_thu_cung
+                            petBreed = pet.loai_thu_cung
+                            petAge = pet.tuoi_thu_cung
+                            petWeight = pet.can_nang_thu_cung
+                            if (pet.gioi_tinh_thu_cung.isNotBlank()) petGender = pet.gioi_tinh_thu_cung
+                        }
+                    }
+                }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -116,19 +165,12 @@ fun ChiTietBossScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "AVOCADO PETSHOP • Pet ID VIP",
+                            text = "AVOCADO PETSHOP • Pet ID",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryText
                         )
                     }
-
-                    Text(
-                        text = "Mã số cưng: AVO-PET-0892",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SecondarySoftText
-                    )
                 }
 
                 Row(
@@ -151,21 +193,6 @@ fun ChiTietBossScreen(
                                 modifier = Modifier.size(38.dp)
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(PrimaryCTA)
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "VIP",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = OnPrimaryText
-                            )
-                        }
                     }
 
                     Spacer(modifier = Modifier.width(14.dp))
@@ -176,37 +203,35 @@ fun ChiTietBossScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Bé Miu",
+                                text = petName.ifBlank { "Boss cưng" },
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryText
                             )
-                            Text(
-                                text = "♀",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryCTA
-                            )
+                            if (petGender.isNotBlank()) {
+                                Text(
+                                    text = if (petGender == "Cái") "♀" else "♂",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryCTA
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Biệt danh: Miu Miu Béo Ú",
-                            fontSize = 12.sp,
-                            color = SecondaryText
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(SecondarySoft)
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = "🐰 Mèo Anh lông ngắn",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SecondarySoftText
-                            )
+                        if (petBreed.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(SecondarySoft)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "🐾 $petBreed",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SecondarySoftText
+                                )
+                            }
                         }
                     }
                 }
@@ -222,64 +247,19 @@ fun ChiTietBossScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(text = "Cân nặng", fontSize = 11.sp, color = MutedText)
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = "3.5 kg", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
-                        Text(text = "Đã triệt sản", fontSize = 10.sp, color = SuccessText)
+                        Text(text = if (petWeight.isNotBlank()) "$petWeight kg" else "Chưa có", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
                     }
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(text = "Độ tuổi", fontSize = 11.sp, color = MutedText)
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = "5 tháng", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
-                        Text(text = "Đang lớn nhanh", fontSize = 10.sp, color = PrimaryCTA)
+                        Text(text = if (petAge.isNotBlank()) petAge else "Chưa có", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
                     }
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(text = "Sinh nhật", fontSize = 11.sp, color = MutedText)
+                        Text(text = "Giới tính", fontSize = 11.sp, color = MutedText)
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = "15/09", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
-                        Text(text = "Xử Nữ ♍", fontSize = 10.sp, color = SecondaryText)
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_star),
-                            contentDescription = null,
-                            tint = PrimaryCTA,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "Thú Cưng Kim Cương",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_shield_check),
-                            contentDescription = null,
-                            tint = SuccessText,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "Boss Ưu Tiên",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = SuccessText
-                        )
+                        Text(text = petGender.ifBlank { "Chưa chọn" }, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryText)
                     }
                 }
             }
@@ -297,34 +277,7 @@ fun ChiTietBossScreen(
             Button(
                 onClick = { onNavigateToEdit() },
                 modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SecondarySoft)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_camera),
-                        contentDescription = null,
-                        tint = SecondarySoftText,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "Chỉnh sửa hồ sơ",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SecondarySoftText
-                    )
-                }
-            }
-
-            Button(
-                onClick = { /* Share Pet ID */ },
-                modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .height(48.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryCTA)
@@ -334,383 +287,17 @@ fun ChiTietBossScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        painter = painterResource(id = R.drawable.ic_ticket),
+                        painter = painterResource(id = R.drawable.ic_camera),
                         contentDescription = null,
                         tint = OnPrimaryText,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "Khoe thẻ Pet ID",
-                        fontSize = 13.sp,
+                        text = "Chỉnh sửa hồ sơ",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = OnPrimaryText
                     )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Priority Boss Banner
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(SuccessBg)
-                .border(1.dp, SuccessText.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
-                .padding(14.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_star),
-                    contentDescription = null,
-                    tint = SuccessText,
-                    modifier = Modifier.size(20.dp)
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Boss ưu tiên hiện tại",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryText
-                    )
-                    Text(
-                        text = "Tự động áp dụng ưu đãi cho bé Miu tại Trang chủ",
-                        fontSize = 12.sp,
-                        color = SuccessText
-                    )
-                }
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_shield_check),
-                    contentDescription = null,
-                    tint = SuccessText,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Nutrition Plan Section
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                .clip(RoundedCornerShape(24.dp))
-                .background(CardSurface)
-                .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .height(16.dp)
-                            .background(PrimaryCTA, RoundedCornerShape(2.dp))
-                    )
-                    Text(
-                        text = "Chế độ dinh dưỡng mỗi ngày",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryText
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(SecondarySoft)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = "Khuyến nghị riêng",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SecondarySoftText
-                    )
-                }
-            }
-
-            // Nutrition item 1
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SecondarySurface)
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(CardSurface),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_paw),
-                        contentDescription = null,
-                        tint = PrimaryCTA,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Khẩu phần hạt khô",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
-                        Text(
-                            text = "65g – 75g",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryCTA
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Chia đều 3 bữa mỗi ngày (Sáng, Trưa, Tối) giúp duy trì hệ tiêu hóa ổn định cho mèo con đang lớn.",
-                        fontSize = 11.sp,
-                        color = SecondaryText,
-                        lineHeight = 15.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(BorderDivider)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.66f)
-                                .fillMaxHeight()
-                                .background(PrimaryCTA, RoundedCornerShape(3.dp))
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Text(
-                            text = "Bữa 2/3 hoàn tất",
-                            fontSize = 10.sp,
-                            color = MutedText
-                        )
-                    }
-                }
-            }
-
-            // Nutrition item 2
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SecondarySurface)
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(CardSurface),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_leaf),
-                        contentDescription = null,
-                        tint = PrimaryCTA,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Lượng nước mỗi ngày",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
-                        Text(
-                            text = "180ml – 220ml",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryCTA
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Bé Miu thích uống nước từ đài phun nước chảy tuần hoàn mát lạnh.",
-                        fontSize = 11.sp,
-                        color = SecondaryText
-                    )
-                }
-            }
-
-            // Nutrition item 3
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SecondarySurface)
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(CardSurface),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_lightning),
-                        contentDescription = null,
-                        tint = PrimaryCTA,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Mức độ tiêu hao năng lượng",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryText
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(SuccessBg)
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "Năng động vừa",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SuccessText
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Thích trò chơi săn mồi tương tác bằng cần câu lông vũ 20 phút trước khi ngủ.",
-                        fontSize = 11.sp,
-                        color = SecondaryText
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Pet Preferences Section
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = BorderDivider, spotColor = BorderDivider)
-                .clip(RoundedCornerShape(24.dp))
-                .background(CardSurface)
-                .border(1.dp, BorderDivider, RoundedCornerShape(24.dp))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .height(16.dp)
-                        .background(PrimaryCTA, RoundedCornerShape(2.dp))
-                )
-                Text(
-                    text = "Sở thích của bé Miu",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryText
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(text = "🍽 Khẩu vị mê mẩn", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SecondarySurface).border(1.dp, BorderDivider, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(text = "♥ Pate cá hồi Monge", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SecondarySurface).border(1.dp, BorderDivider, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(text = "♥ Hạt Orijen Kitten gà", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SecondarySurface).border(1.dp, BorderDivider, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(text = "♥ Súp thưởng Ciao nắp vặn", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(text = "🧸 Đồ chơi khoái khẩu", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SecondarySurface).border(1.dp, BorderDivider, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(text = "⚽ Cần câu lông vũ tự nhiên", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SecondarySurface).border(1.dp, BorderDivider, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(text = "⚽ Chuột bông cỏ catnip", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(SecondarySurface).border(1.dp, BorderDivider, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(text = "⚽ Trụ cào móng dây thừng", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SecondaryText)
-                    }
                 }
             }
         }

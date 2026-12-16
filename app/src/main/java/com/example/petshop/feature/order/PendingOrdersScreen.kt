@@ -119,21 +119,26 @@ fun PendingOrdersScreen(
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
             .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ShopeeOrderHeader(onBack = onBack)
 
         OrderCategoryTabs(
             selectedTab = "Chờ xác nhận",
-            onNavigateToTab = onNavigateToTab
+            onNavigateToTab = onNavigateToTab,
+            modifier = Modifier.offset(y = 4.dp)
         )
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+        Column(
+            modifier = Modifier.offset(y = (-12).dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PetShopTextField(
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                PetShopTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 label = "",
@@ -191,8 +196,7 @@ fun PendingOrdersScreen(
             filteredList.forEach { order ->
                 ShopeeOrderCard(
                     order = order,
-                    cartViewModel = cartViewModel,
-                    onViewDetail = {
+                    onDetail = {
                         val orderId = order["id"]?.toString() ?: ""
                         selectedOrderIdForDetail = orderId
                         isLoadingDetail = true
@@ -207,12 +211,13 @@ fun PendingOrdersScreen(
                             isLoadingDetail = false
                         }
                     },
-                    onCancelOrder = {
+                    onCancel = {
                         val orderId = order["id"]?.toString() ?: ""
                         orderIdToCancel = orderId
                     }
                 )
             }
+        }
         }
     }
 

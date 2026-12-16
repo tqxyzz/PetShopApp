@@ -108,21 +108,26 @@ fun ShippingOrdersScreen(
             .background(GlobalBackground)
             .verticalScroll(rememberScrollState())
             .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ShopeeOrderHeader(onBack = onBack)
 
         OrderCategoryTabs(
             selectedTab = "Chờ giao hàng",
-            onNavigateToTab = onNavigateToTab
+            onNavigateToTab = onNavigateToTab,
+            modifier = Modifier.offset(y = 4.dp)
         )
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+        Column(
+            modifier = Modifier.offset(y = (-12).dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PetShopTextField(
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                PetShopTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 label = "",
@@ -180,12 +185,12 @@ fun ShippingOrdersScreen(
             filteredList.forEach { order ->
                 ShopeeOrderCard(
                     order = order,
-                    cartViewModel = cartViewModel,
-                    onViewDetail = {
+                    onDetail = {
                         Toast.makeText(context, "Chi tiết đơn hàng #${order["id"]}", Toast.LENGTH_SHORT).show()
                     }
                 )
             }
+        }
         }
     }
 }
